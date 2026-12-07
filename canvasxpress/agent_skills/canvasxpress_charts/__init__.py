@@ -16,6 +16,7 @@ CHART_SKILLS = [
     "density_skill.md",
     "dotplot_skill.md",
     "dumbbell_skill.md",
+    "eval_skill.md",
     "heatmap_skill.md",
     "histogram_skill.md",
     "lollipop_skill.md",
