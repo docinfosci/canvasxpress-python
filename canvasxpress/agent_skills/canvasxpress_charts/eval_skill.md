@@ -107,3 +107,10 @@ graph(cx_shap(shap, values, top=3))
 - In Jupyter, Dash, Shiny, and Streamlit pass the returned `CanvasXpress` object to `graph()`; in a notebook a bare builder result renders on its own.
 - All config keys are plain built-in values (no typed config classes) and caller `**config` keys merge over the computed defaults, so any standard CanvasXpress config option can be applied.
 - Keep the engine at its default (unversioned latest) or pin an edition of 73.8.0 or later, for example `CanvasXpress.set_cdn_edition("75.9.0")`.
+
+## Debugging a Wrong-Looking Chart
+If a chart built by these builders renders but looks wrong (for example, an ROC curve drawn as a plain scatter of its points, or a confusion matrix without in-cell counts), the engine being loaded is almost certainly older than 73.8.0: the builders emit stock graph types, so an older engine degrades gracefully but draws the raw data as an ordinary chart.
+
+1. **Check the runtime warning.** A `WARNING` on the `canvasxpress-python` logger names the deficient pinned edition; it fires once per distinct URL for caller-pinned URLs older than 73.8.0.
+2. **Inspect the loaded script's URL.** The engine has no public version API — the edition is readable only from the `src` attribute of the page's CanvasXpress `<script>` tag (a pinned cdnjs URL, for instance, carries the edition in its path).
+3. **Use a known-good edition.** The default unversioned latest URL always works; a known-good pinned edition is 75.9.0: `CanvasXpress.set_cdn_edition("75.9.0")` (cdnjs: `https://cdnjs.cloudflare.com/ajax/libs/canvasXpress/75.9.0/canvasXpress.min.js`).
