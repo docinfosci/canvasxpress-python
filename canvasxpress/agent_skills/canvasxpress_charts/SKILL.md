@@ -23,7 +23,7 @@ Route to this skill when the user wants to create or discuss charts, graphs, plo
 - "help me create a chart"
 - "convert my Plotly/Matplotlib code to CanvasXpress"
 
-Chart types the user might mention: bar, line, scatter, heatmap, pie, boxplot, violin, network, tree, sunburst, treemap, venn, funnel, radar, area, stacked, streamgraph, lollipop, bullet, waterfall, dotplot, dumbbell, histogram, density, contour, correlation, chord, map, gantt, SPLOM, oncoprint.
+Chart types the user might mention: bar, line, scatter, heatmap, pie, boxplot, violin, network, tree, sunburst, treemap, venn, funnel, radar, area, stacked, streamgraph, lollipop, bullet, waterfall, dotplot, dumbbell, histogram, density, contour, correlation, chord, map, gantt, SPLOM, oncoprint, ROC curve, precision-recall curve, confusion matrix, calibration curve, learning curve, feature importance, SHAP summary.
 
 > **Note:** The word "graph" can be a noun ("make me a bar graph") or verb ("make a chart and graph it"). Only invoke this skill when the user is requesting chart creation. When "graph" appears as a verb (e.g., "show it", "graph it", "display it", "render it"), this is referring to calling `graph(cx)` to render the chart - which is a secondary step after chart creation.
 
@@ -115,6 +115,7 @@ When a user requests a specific chart type, consult the corresponding sub-skill 
 | Histogram | `histogram_skill.md` | Scatter2D with configurable bins (5/10/20), stacked/staggered layouts, filled paths, citations |
 | Lollipop | `lollipop_skill.md` | Standard lollipop and bullet variants, size encoding, data value labels, range coloring |
 | Map | `map_skill.md` | Choropleth coloring, zoom control, albers projection, metadata coloring, size encoding, pie decorations, workflow animation |
+| Model evaluation | `eval_skill.md` | `cx_*` builders from `canvasxpress.eval`: ROC, precision-recall, confusion matrix, calibration, learning curve, feature importance, SHAP summary |
 | Pie | `pie_skill.md` | Multiple layouts, segment labels, separation, precision control, solid/3D types, grid overlays |
 | Stacked | `stacked_skill.md` | Vertical/horizontal, grouping, treemap layouts, segregation, gradient fills |
 | Sunburst | `sunburst_skill.md` | Circular type with `circularType: 'sunburst'`, hierarchical data, rotation control, metadata coloring |
