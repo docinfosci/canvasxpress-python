@@ -85,6 +85,28 @@ CanvasXpress React wrapper that ships with the package and is served by Dash. It
 Python 3.8 and later, `graph()` detects a running Dash app without needing `CANVASXPRESS_TARGET_CONTEXT`, and charts
 with the same data broadcast to each other. See _A Dash Example_ below.
 
+**Model-evaluation plot builders** — `canvasxpress.eval` adds seven DataFrame-first convenience builders,
+`cx_roc()`, `cx_pr()`, `cx_confusion()`, `cx_calibration()`, `cx_learning_curve()`, `cx_importance()`, and
+`cx_shap()`, that turn a classifier's outputs into CanvasXpress charts: ROC and precision-recall curves (with AUC
+and average precision in the titles), a confusion-matrix heatmap with in-cell counts, a calibration curve with the
+expected calibration error, learning curves, a feature-importance bar chart, and a SHAP summary beeswarm. The sweep
+and summary statistics are computed in pure Python (no numpy or scikit-learn dependency), mirroring the
+JavaScript engine's `rocConfig` / `prConfig` / `confusionConfig` / `calibrationConfig` /
+`learningCurveConfig` / `importanceConfig` / `shapConfig` builders and the R `cx_*` functions, so the charts
+render identically across the three paths. These configurations require a CanvasXpress for JavaScript engine of
+version 73.8.0 or later; the builders log a `WARNING` on the `canvasxpress-python` logger when a caller-pinned
+library URL specifies an older edition (the default unversioned-latest URL never triggers the warning, and the
+package never pins the engine itself).
+
+```python
+import pandas as pd
+from canvasxpress.eval import cx_roc
+from canvasxpress.plot import graph
+
+df = pd.DataFrame({"truth": [0, 0, 1, 1], "score": [0.1, 0.4, 0.35, 0.8]})
+graph(cx_roc(df, "truth", "score"))   # ROC curve with the AUC in the title
+```
+
 ## CanvasXpress AI Skills
 
 The CanvasXpress Python package ships with built-in AI agent skills (`canvasxpress_charts`, `canvasxpress_events`, `canvasxpress_notebooks`, `canvasxpress_validator`) that enable coding assistants — Claude, Cursor, OpenCode, Qwen, OpenAI, Gemini, and others — to generate production-ready visualization code. Upon installation, the skills are automatically distributed to standard agent directories (`~/.agents/`, `~/.config/opencode/skills/`, `~/.claude/skills/`).

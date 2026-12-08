@@ -38,6 +38,7 @@ canvasxpress/
 ├── __init__.py              Version stamp + installs the agent skills on import
 ├── canvas.py                CanvasXpress: the core object (spec → HTML parts, repr, display hook)
 ├── plot.py                  graph(): detects the target context and dispatches to a renderer
+├── eval.py                  cx_* model-evaluation plot builders (ROC, PR, confusion, calibration, learning curve, importance, SHAP)
 ├── data/                    The data subsystem: CXData, CXDictData, CXDataframeData, CXTextData, CXUrlData
 ├── config/                  The configuration subsystem: CXConfig, CXConfigs (typed config collections)
 ├── js/                      The event subsystem: CXEvent, CXEvents (JavaScript as first-class citizens)
@@ -149,6 +150,7 @@ which is safe because such code runs at display time, not import time. Do not
 | Entry | What it does |
 |---|---|
 | `graph(cx, ...)` (`plot.py`) | Detects the context (installed framework extras, running app, or `CANVASXPRESS_TARGET_CONTEXT`) and dispatches to the matching renderer. The primary user API |
+| `cx_*` builders (`eval.py`) | Convenience builders (`cx_roc`, `cx_pr`, `cx_confusion`, `cx_calibration`, `cx_learning_curve`, `cx_importance`, `cx_shap`) that compute ROC/PR sweeps, AUC, average precision, calibration bins/ECE, confusion counts, and mean absolute SHAP in pure Python from a caller's DataFrame and return ready-to-render `CanvasXpress` objects; a WARNING is logged on the `canvasxpress-python` logger when built against a pinned engine edition older than 73.8.0 |
 | The renderers (`render/*.py`) | Explicit, per-platform rendering: `CXNoteBook`, Streamlit `plot()`, `CXDashElement`, Shiny outputs, `CXHtml` (RStudio), `CXBrowserPopup`, image export |
 | `CanvasXpress._repr_mimebundle_` | The IPython display hook: a `CanvasXpress` object that is the result of a notebook cell (or passed to `display()`) renders on its own. It emits `text/plain` (= `repr()`), `text/html` (`CXHtmlDocument.fragment(LIBRARY_LOADER)` — canvas + escaped shared-loader script), and `application/javascript` (`CXHtmlDocument.loader_js()` — the same loader, which is exactly what `IPython.display.Javascript` emits). It is built from the shared layer per §3, so the hook and `CXNoteBook` cannot drift. Only IPython's display machinery invokes it; plain-Python platforms are never affected |
 | `render/context` directly | Advanced users build pages themselves: `CXHtmlDocument([...]).page()` / `.fragment(LIBRARY_TAGS)` |
