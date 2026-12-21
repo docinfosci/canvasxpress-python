@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from canvasxpress.render.context import (
     LIBRARY_TAGS,
     LOADER_JS,
     MAX_FILE_STEM,
+    PLACE_JS,
+    TARGET_VARIABLE,
     CXChartAssets,
     CXHtmlDocument,
     CXLibraryAssets,
@@ -31,6 +34,18 @@ from canvasxpress.render.context import (
 )
 
 LICENSE_URL = "https://example.org/CanvasXpressLicense.js"
+
+
+def _placed_block(html: str, target_id: str) -> str:
+    """The placeChart() call that creates the chart with the given ID."""
+    start = html.index(f"window.canvasxpress.placeChart({json.dumps(target_id)},")
+    return html[start : html.index("\n});", start)]
+
+
+def _placed_fill(width, height, fill_to_width, fill_to_height) -> str:
+    """The fillContainer() call made inside a placeChart() block."""
+    options = json.dumps(fill_options(width, height, fill_to_width, fill_to_height))
+    return f"window.canvasxpress.fillContainer(__cxCell, __cxTarget, {options});"
 
 
 def _chart(render_to=None, width=500, height=500, **kwargs) -> CanvasXpress:
@@ -333,11 +348,10 @@ class TestFill:
         )
         assert page.count("namespace.fillContainer = fillContainer") == 1
         for target_id, width, height in [("one", 400, 200), ("two", 500, 300)]:
-            call = fill_container_js(
-                target_id, width, height, fill_to_width, fill_to_height
-            )
-            assert call in body
-            assert body.index(f'"renderTo": "{target_id}"') < body.index(call)
+            block = _placed_block(body, target_id)
+            call = _placed_fill(width, height, fill_to_width, fill_to_height)
+            assert call in block
+            assert block.index('"renderTo": __cxTarget') < block.index(call)
 
     def test_page_takes_window_height_only_when_filling_height(self):
         assert (
@@ -353,11 +367,12 @@ class TestFill:
         page = document.page()
         for chart in document.charts:
             assert f'data-canvasxpress-cell="{chart.target_id}"' in page
-            assert fill_container_js(chart.target_id, 500, 500, True, False) in page
+            block = _placed_block(page, chart.target_id)
+            assert _placed_fill(500, 500, True, False) in block
 
     def test_loader_and_fragments_include_fill(self):
         document = CXHtmlDocument(_chart("one"), fill_to_height=True)
-        call = fill_container_js("one", 500, 500, False, True)
+        call = _placed_fill(500, 500, False, True)
 
         js = document.loader_js()
         assert js.index("loadLibrary(") < js.index(FILL_JS) < js.index(call)
@@ -379,6 +394,72 @@ class TestFill:
         assert "options.fillToWidth" in FILL_JS
         assert "options.fillToHeight" in FILL_JS
         assert '"canvasxpress:resize"' in FILL_JS
+
+
+class TestPlacement:
+    """Charts are created through placeChart(); see canvasxpress-place.js."""
+
+    def test_placed_js_draws_under_the_target_variable(self):
+        chart = CXChartAssets.from_canvas(
+            _chart("my_chart", after_render=[["setDimensions", [400, 300]]])
+        )
+        assert f'"renderTo": {TARGET_VARIABLE}' in chart.placed_js
+        assert f"CanvasXpress.getObject({TARGET_VARIABLE})" in chart.placed_js
+        assert f"CanvasXpress.$({TARGET_VARIABLE})" in chart.placed_js
+        assert "var chart_my_chart = new CanvasXpress(" in chart.placed_js
+        # No trace of the placeholder ID the chart was rendered under.
+        assert not re.search(
+            r"cxTarget[0-9a-f]{32}", chart.placed_js + chart.js + chart.canvas
+        )
+
+    def test_js_and_canvas_keep_the_chart_id(self):
+        chart = CXChartAssets.from_canvas(_chart("my_chart"))
+        assert '"renderTo": "my_chart"' in chart.js
+        assert TARGET_VARIABLE not in chart.js
+        assert 'id="my_chart"' in chart.canvas
+        assert chart.js == _chart("my_chart").render_to_html_parts()["cx_js"]
+
+    def test_data_that_mentions_the_id_is_not_changed(self):
+        cx = CanvasXpress(
+            render_to="one",
+            data={"y": {"vars": ["one"], "smps": ["one"], "data": [[1]]}},
+            config={"graphType": "Bar", "title": "one"},
+        )
+        placed = CXChartAssets.from_canvas(cx).placed_js
+        assert '"vars": ["one"]' in placed
+        assert '"title": "one"' in placed
+
+    def test_cells_carry_a_unique_render_token(self):
+        document = CXHtmlDocument([_chart("one"), _chart("two")])
+        layout = document.layout_html()
+        assert len(set(document.tokens)) == 2
+        for token in document.tokens:
+            assert f'data-canvasxpress-render="{token}"' in layout
+        # Another document of the same charts has its own tokens.
+        assert set(CXHtmlDocument([_chart("one")]).tokens).isdisjoint(document.tokens)
+
+    def test_each_chart_is_placed_in_its_cell_and_made_global(self):
+        document = CXHtmlDocument([_chart("one"), _chart("two")])
+        js = document.chart_js()
+        assert js.index(PLACE_JS) == 0
+        for chart, token in zip(document.charts, document.tokens):
+            block = _placed_block(js, chart.target_id)
+            assert block.startswith(
+                f'window.canvasxpress.placeChart("{chart.target_id}", "{token}",'
+            )
+            assert f"window.chart_{chart.target_id} = chart_{chart.target_id};" in block
+
+    @pytest.mark.parametrize("mode", LIBRARY_MODES)
+    def test_every_fragment_and_page_defines_placement_once(self, mode):
+        document = CXHtmlDocument([_chart("one"), _chart("two")])
+        for html in (document.fragment(mode), document.page()):
+            assert html.count("namespace.placeChart = placeChart") == 1
+            assert html.index("namespace.placeChart") < html.index("new CanvasXpress(")
+
+    def test_place_resource(self):
+        assert "namespace.placeChart = placeChart" in PLACE_JS
+        assert "if (namespace.placeChart)" in PLACE_JS  # Defined once per page.
+        assert ".htmx-settling, .htmx-added" in PLACE_JS
 
 
 class TestPageFileName:

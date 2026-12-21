@@ -74,10 +74,10 @@ uv pip install --python /tmp/cx38/bin/python -e ".[all,dev]"
 
 Delete it afterwards. Never create per-version venvs inside the tree.
 
-## Known issues
+## Image export tests
 
-- Image export (`canvasxpress/render/image.py`) cannot find `npm` on Windows
-  (it is `npm.cmd`) and uses POSIX-only `shlex.quote`, so
-  `test_CXImage.py::test_cx_converst_to_image_base64` and
-  `test_plot.py::test_convert_to_image_returns_none_when_no_nodejs` fail on
-  Windows.
+- Image export (`canvasxpress/render/image.py`) needs Node.js and npm on the
+  `PATH`; it installs its Node packages into `temp_directory()/node` on first
+  use (network needed), never the working directory. The unit tests mock Node,
+  except `test_CXImage.py::test_cx_converst_to_image_base64`, which exports for
+  real where Node.js is available and passes with no images where it is not.

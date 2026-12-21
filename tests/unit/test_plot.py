@@ -72,10 +72,16 @@ def test_convert_from_reproducible_json_empty():
         convert_from_reproducible_json("")
 
 
-def test_convert_to_image_returns_none_when_no_nodejs():
+def test_convert_to_image_returns_none_when_no_nodejs(tmp_path, monkeypatch):
     """Test that convert_to_image returns None when node.js is not available."""
-    result = convert_to_image(CX_SIMPLE, type="png")
-    assert result is None  # May be None if node.js not available
+    import canvasxpress.render.image as image
+
+    monkeypatch.setattr(image, "temp_directory", lambda: tmp_path)
+    monkeypatch.setattr(image, "CX_NODEJS_PATH", None)
+    with patch("canvasxpress.render.image.shutil.which", return_value=None):
+        with pytest.warns(RuntimeWarning, match="Install Node.js"):
+            result = convert_to_image(CX_SIMPLE, type="png")
+    assert result is None
 
 
 def test_convert_to_image_invalid_type():

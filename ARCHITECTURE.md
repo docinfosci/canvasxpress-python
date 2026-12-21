@@ -54,7 +54,7 @@ canvasxpress/
 │   ├── nicegui.py           CXNiceGUIElement: a NiceGUI element (NiceGUI 2.24+, the newest edition per Python; gated)
 │   ├── rstudio.py           CXHtml for RStudio
 │   ├── popup.py             CXBrowserPopup: saved page + local browser window
-│   ├── image.py             PNG export through Node.js
+│   ├── image.py             PNG/SVG export through Node.js (canvasxpress-cli, installed into temp_directory()/node)
 │   ├── json.py              Reproducible JSON (convert_to_reproducible_json)
 │   ├── context/             ★ The centralized HTML/JS/CSS layer (see §3)
 │   │   ├── assets.py        CXLibraryAssets, CXChartAssets, escape_script(), script_element()
@@ -94,8 +94,8 @@ each renderer (jupyter, streamlit, dash, shiny, nicegui, rstudio, popup, ...)
 | Component | Owns |
 |---|---|
 | `CXLibraryAssets` | The CanvasXpress library/stylesheet/license URLs. `CXLibraryAssets.current()` reads the class-level configuration (`set_js_library_url`, `set_css_library_url`, `set_cdn_edition`). `tags()` emits `<link>`/`<script>` elements for pages parsed as a whole; `loader_js(code)` wraps chart code in the shared on-demand loader for pages that are already displayed; `to_loader_dict()` is the `{jsUrl, cssUrl, licenseUrl}` argument of the JS loader |
-| `CXChartAssets` | One chart's `<canvas>` element and creation JS, width, height, license. `from_canvas()` renders without changing the caller's object and **pins the ID on a copy** — an anonymous chart (no `render_to`) mints a new UUID on every access, so any code that reads `render_to` more than once without this pinning will drift. `from_canvases()` gives unique IDs to charts that share a `render_to` |
-| `CXHtmlDocument` | Arranges charts in a grid (`columns`, `gap`) and provides the HTML in the four forms contexts need: `page()` (complete document), `fragment(library)` (for insertion into an existing page; `library` is `LIBRARY_NONE` / `LIBRARY_TAGS` / `LIBRARY_LOADER`), and the separate parts `layout_html()` (canvases only) plus `scripts_html()` / `chart_js()` / `loader_js()`. `fill_to_width` / `fill_to_height` (via `FILL_JS`) make charts follow their container |
+| `CXChartAssets` | One chart's `<canvas>` element and creation JS, width, height, license. `from_canvas()` renders without changing the caller's object and **pins the ID on a copy** — an anonymous chart (no `render_to`) mints a new UUID on every access, so any code that reads `render_to` more than once without this pinning will drift. It renders once, under a placeholder ID, and builds both `js` (drawing under the chart's ID) and `placed_js` (drawing under the ID held by the JS variable `TARGET_VARIABLE`, `__cxTarget`). `from_canvases()` gives unique IDs to charts that share a `render_to` |
+| `CXHtmlDocument` | Arranges charts in a grid (`columns`, `gap`) and provides the HTML in the four forms contexts need: `page()` (complete document), `fragment(library)` (for insertion into an existing page; `library` is `LIBRARY_NONE` / `LIBRARY_TAGS` / `LIBRARY_LOADER`), and the separate parts `layout_html()` (canvases only) plus `scripts_html()` / `chart_js()` / `loader_js()`. `fill_to_width` / `fill_to_height` (via `FILL_JS`) make charts follow their container. Every chart is created through `window.canvasxpress.placeChart()` (`PLACE_JS`, §3.4), found in the page by its cell's `data-canvasxpress-render` token (`tokens`, one per chart and document), and exposed as the global `chart_<id>` in every library mode |
 
 ### 3.2 Library modes
 
@@ -129,6 +129,20 @@ step break on such data.
   (this is what `CXChartAssets.from_canvas()` does by fixing it on a copy).
 - Charts that share an ID in one document get unique variants
   (`CXChartAssets.from_canvases()`, Streamlit's duplicate-ID handling).
+- Charts can still meet an ID already in the page: an earlier notebook output
+  with the same `render_to`, or a Shiny output named like its chart.
+  `placeChart()` (`canvasxpress-place.js`) checks at draw time: if another
+  element has the chart's ID, the chart's canvas is renamed `<id>_<token>` and
+  drawn under that, and such renamed charts are destroyed once their canvas
+  leaves the page. Otherwise the chart keeps exactly its `render_to`, so
+  re-rendering an output replaces its chart (the creation JS destroys an
+  existing chart with the same ID first).
+- `placeChart()` also waits for htmx to settle before drawing a chart that an
+  htmx swap inserted (while the cell is inside `.htmx-settling`/`.htmx-added`):
+  during settle htmx copies the replaced canvas's attributes onto the new one
+  and restores them afterwards, which would wipe the drawing and shrink the
+  chart. Charts are therefore never drawn by `CXHtmlDocument` scripts except
+  through `placeChart()`.
 
 ### 3.5 Import direction
 
@@ -173,7 +187,7 @@ which is safe because such code runs at display time, not import time. Do not
 | NiceGUI | `CXNiceGUIElement` | `LIBRARY_LOADER` (in-app) | A NiceGUI element backed by the Vue component `canvasxpress_nicegui.js`, which NiceGUI loads as an ES module; the shared loader and fill scripts are registered as NiceGUI libraries and imported by it. Charts render in the page DOM (one library copy, can broadcast); duplicate `render_to` IDs get a suffix as in Streamlit. Gated: see §5.1 |
 | RStudio | `CXHtml` | `LIBRARY_TAGS` / `LIBRARY_LOADER` | Same naming as Jupyter for `output_file` directories |
 | Browser | `CXBrowserPopup` | `LIBRARY_TAGS` | Saved in a per-user temp folder, named after the charts (`files.py`), opened locally; browser/OS detection via `context/platform.py` |
-| Image | `image.py` | — | PNG through Node.js + the JS library (no HTML at all) |
+| Image | `image.py` | — | PNG/SVG through Node.js + `canvasxpress-cli` (headless Chromium via Playwright), installed once into `temp_directory()/node` (staged, then renamed into place) and run as `node <cli> ...` from an argument list, never a shell string; each export writes to a short-lived `images-*` folder there. No HTML of our own. Without Node.js the renderers warn (`RuntimeWarning`) and return no images, and `convert_to_image` returns None |
 | JSON | `json.py` | — | `convert_to_reproducible_json`: the `{data, config, ...}` spec with no HTML/JS |
 
 `graph()` detects the context at every call (`get_target_context()`). A valid
@@ -243,6 +257,7 @@ when imported as modules (they only touch `window.canvasxpress`).
 | File | Defines |
 |---|---|
 | `canvasxpress-loader.js` | `window.canvasxpress.loadLibrary({jsUrl, cssUrl, licenseUrl})` — the single on-demand loader (§3.2) |
+| `canvasxpress-place.js` | `window.canvasxpress.placeChart(id, token, create)` — creates each `CXHtmlDocument` chart in its cell: under a unique ID when another element has the chart's ID, after htmx has settled, releasing renamed charts whose canvas has left the page (§3.4). Included before the chart scripts in every page, fragment and loader script; defines itself once per page |
 | `canvasxpress-fill.js` | `window.canvasxpress.fillContainer(...)` — `fill_to_width`/`fill_to_height` via a debounced `ResizeObserver`/window resize; package behavior, distinct from the CanvasXpress `resizable` config |
 | `canvasxpress-react.js` | The CanvasXpress React wrapper used by the Dash component; uses the loader |
 | `canvasxpress-dash.js` | The `CXDashElement` Dash component script |

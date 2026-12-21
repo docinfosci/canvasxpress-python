@@ -39,11 +39,12 @@ A CanvasXpress chart in a Shiny Core app (`App(app_ui, server)`) always has the 
 2. **A `@render.ui` function with the same name as the placeholder ID** that returns `graph(cx)`. While a Shiny
    session runs the function, `graph()` detects Shiny by itself and returns a `CXShinyWidget` that `@render.ui`
    displays. No environment variable is needed.
-3. **The output ID and the chart's `render_to` must differ.** Both become element `id` attributes in the page.
-   If they are the same (e.g. `output_canvasxpress("chart")` with `render_to="chart"`), CanvasXpress finds the
-   output's `<div>` instead of its canvas, and the page shows a large empty box and a chart that ignores the
-   controls. Use a suffix such as `chart_view` for the output and `render_to="chart"` for the chart. Every
-   `render_to` must also be unique across the page.
+3. **Give the output and the chart's `render_to` different IDs.** Both become element `id` attributes in the
+   page. If they are the same (e.g. `output_canvasxpress("chart")` with `render_to="chart"`), canvasxpress draws
+   the chart under a unique ID such as `chart_<token>` instead, and logs a console warning, so JavaScript that
+   looks the chart up by `"chart"` will not find it. (Releases before this fix showed a large empty box.) Use a
+   suffix such as `chart_view` for the output and `render_to="chart"` for the chart. Keep every `render_to`
+   unique across the page too.
 
 ### Rendering CanvasXpress in Shiny
 
@@ -491,8 +492,8 @@ app = App(app_ui, server)
 3. **Return `graph(cx)` from a `@render.ui` function** named after the placeholder ID; `graph()` detects the running
    Shiny session itself. `CANVASXPRESS_TARGET_CONTEXT=shiny` is only an override, and `CXShinyWidget(cx)` skips
    detection
-4. **Output IDs and `render_to` IDs must differ** (e.g. `chart_view` and `chart`), and every `render_to` must be
-   unique on the page
+4. **Give output IDs and `render_to` IDs different names** (e.g. `chart_view` and `chart`), and keep every
+   `render_to` unique on the page
 5. **Render functions re-run automatically** when the inputs they read change. Never stack `@reactive.effect` on a
    render function; use `@render.ui` over `@reactive.event(input.button)` to redraw only on a button press
 6. **Use `ui.page_sidebar()` or `ui.layout_sidebar()`** for sidebars; `ui.sidebar()` is not valid directly inside

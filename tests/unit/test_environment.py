@@ -91,6 +91,14 @@ def test_is_ipython_available_false_when_not_installed():
         assert is_ipython_available() is False
 
 
+def test_is_ipython_available_never_imports_ipython():
+    """A script that has not imported IPython has no shell; IPython stays unimported."""
+    with patch.dict(sys.modules):
+        sys.modules.pop("IPython", None)
+        assert is_ipython_available() is False
+        assert "IPython" not in sys.modules
+
+
 def _fake_ipython_shell(shell_class_name):
     """Builds a fake IPython module whose get_ipython() returns a shell."""
     import types

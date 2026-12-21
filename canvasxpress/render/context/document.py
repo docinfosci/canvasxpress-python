@@ -4,15 +4,19 @@ This module assembles CanvasXpress charts into HTML for the renderers in
 displayed, or the parts of a page for frameworks that place them separately.
 """
 
+import json
+import uuid
 from html import escape
 from typing import List, Optional, Sequence, Tuple, Union
 
 from canvasxpress.canvas import CanvasXpress
 from canvasxpress.render.context.assets import (
     FILL_JS,
+    PLACE_JS,
+    TARGET_VARIABLE,
     CXChartAssets,
     CXLibraryAssets,
-    fill_container_js,
+    fill_options,
     script_element,
 )
 from canvasxpress.render.context.files import page_file_name
@@ -92,6 +96,9 @@ class CXHtmlDocument:
             ValueError: If columns or gap is not an int.
         """
         self.charts: List[CXChartAssets] = CXChartAssets.from_canvases(charts)
+        # Identifies each chart's cell in the page, even where the chart's ID is
+        # not unique there, such as in a notebook with earlier outputs.
+        self.tokens: List[str] = [uuid.uuid4().hex for _ in self.charts]
 
         self.columns: int = min(max(int(columns), 1), max(len(self.charts), 1))
         self.gap: int = max(int(gap), 0)
@@ -164,7 +171,9 @@ class CXHtmlDocument:
     def layout_html(self) -> str:
         """
         Provides the chart canvases arranged in a grid. Each cell is identified by
-        a `data-canvasxpress-cell` attribute holding its chart's ID.
+        a `data-canvasxpress-cell` attribute holding its chart's ID, and by a
+        `data-canvasxpress-render` attribute holding a token unique to this
+        document, which the chart scripts use to find it.
 
         Returns:
             The HTML grid, or "" if there are no charts.
@@ -191,8 +200,9 @@ class CXHtmlDocument:
 
         cells = "\n".join(
             f'  <div class="canvasxpress-chart"'
-            f' data-canvasxpress-cell="{chart.target_id}">{chart.canvas}</div>'
-            for chart in self.charts
+            f' data-canvasxpress-cell="{chart.target_id}"'
+            f' data-canvasxpress-render="{token}">{chart.canvas}</div>'
+            for chart, token in zip(self.charts, self.tokens)
         )
 
         return f'<div class="canvasxpress-layout" style="{style}">\n{cells}\n</div>'
@@ -200,9 +210,9 @@ class CXHtmlDocument:
     def scripts_html(self) -> str:
         """
         Provides a `<script>` element per chart that creates the chart, preceded
-        with `fill_to_width` or `fill_to_height` by one that defines
-        `fillContainer()`. These require the CanvasXpress library to be loaded
-        first.
+        by one that defines `placeChart()` and, with `fill_to_width` or
+        `fill_to_height`, one that defines `fillContainer()`. These require the
+        CanvasXpress library to be loaded first.
 
         Returns:
             The HTML `<script>` elements, or "" if there are no charts.
@@ -210,17 +220,20 @@ class CXHtmlDocument:
         if not self.charts:
             return ""
 
-        scripts = [script_element(FILL_JS)] if self.fills else []
-        scripts += [script_element(self._chart_code(chart)) for chart in self.charts]
+        scripts = [script_element(code) for code in self._helper_js()]
+        scripts += [
+            script_element(self._chart_code(chart, token))
+            for chart, token in zip(self.charts, self.tokens)
+        ]
 
         return "\n".join(scripts)
 
     def chart_js(self) -> str:
         """
-        Provides JavaScript that creates every chart. An error in one chart is
-        logged and does not prevent the others from being created. With
-        `fill_to_width` or `fill_to_height` it also defines `fillContainer()` and
-        applies it to each chart.
+        Provides JavaScript that creates every chart, after defining
+        `placeChart()`. An error in one chart is logged and does not prevent the
+        others from being created. With `fill_to_width` or `fill_to_height` it
+        also defines `fillContainer()` and applies it to each chart.
 
         Returns:
             The JavaScript, or "" if there are no charts.
@@ -228,34 +241,50 @@ class CXHtmlDocument:
         if not self.charts:
             return ""
 
-        parts = [FILL_JS] if self.fills else []
+        parts = self._helper_js()
         parts += [
             "try {\n"
-            f"{self._chart_code(chart)}\n"
+            f"{self._chart_code(chart, token)}\n"
             "} catch (error) {\n"
             f'  console.error("CanvasXpress chart {chart.target_id} failed:", error);\n'
             "}"
-            for chart in self.charts
+            for chart, token in zip(self.charts, self.tokens)
         ]
 
         return "\n".join(parts)
 
-    def _chart_code(self, chart: CXChartAssets) -> str:
+    def _helper_js(self) -> List[str]:
         """
-        Provides the JavaScript that creates a chart and, with `fill_to_width` or
-        `fill_to_height`, then has it follow the size of its layout cell.
+        Provides the shared JavaScript that the chart code calls: `placeChart()`
+        and, with `fill_to_width` or `fill_to_height`, `fillContainer()`. Each
+        defines itself once per page.
         """
-        if not self.fills:
-            return chart.js
+        return [PLACE_JS, FILL_JS] if self.fills else [PLACE_JS]
 
-        fill = fill_container_js(
-            chart.target_id,
-            chart.width,
-            chart.height,
-            self.fill_to_width,
-            self.fill_to_height,
-        )
-        return f"{chart.js}\n{fill}"
+    def _chart_code(self, chart: CXChartAssets, token: str) -> str:
+        """
+        Provides the JavaScript that creates a chart in its cell through
+        `placeChart()`, makes it available as the global `chart_<id>` variable,
+        and, with `fill_to_width` or `fill_to_height`, then has it follow the
+        size of its cell.
+        """
+        lines = [
+            f"window.canvasxpress.placeChart({json.dumps(chart.target_id)},"
+            f" {json.dumps(token)}, function ({TARGET_VARIABLE}, __cxCell) {{",
+            chart.placed_js,
+            f"window.chart_{chart.target_id} = chart_{chart.target_id};",
+        ]
+        if self.fills:
+            options = fill_options(
+                chart.width, chart.height, self.fill_to_width, self.fill_to_height
+            )
+            lines.append(
+                f"window.canvasxpress.fillContainer(__cxCell, {TARGET_VARIABLE},"
+                f" {json.dumps(options)});"
+            )
+        lines.append("});")
+
+        return "\n".join(lines)
 
     def loader_js(self) -> str:
         """

@@ -95,6 +95,22 @@ libraries on the build image, and network access to the CanvasXpress CDN. They
 load the latest CanvasXpress release, so a new release can change a capture with
 nothing changed in this repository.
 
+## Chart placement tests
+
+`placement/test_chart_placement.py` has no canon. It drives
+`window.canvasxpress.placeChart()` (`canvasxpress/render/resources/canvasxpress-place.js`)
+in the same headless Chromium and checks what it is for:
+
+- charts with the same `render_to` in two outputs, as in a notebook, each keep
+  their own chart, and a re-rendered output keeps its ID;
+- a chart whose ID another element already has, as with a Shiny output named
+  like its chart, is drawn under a unique ID, and replaced charts are released;
+- charts swapped in by htmx (inner and outer swaps, with swap and settle
+  delays) are drawn after htmx settles, at full size;
+- every library mode exposes the chart as the global `chart_<id>`.
+
+htmx loads from its CDN, like CanvasXpress.
+
 ## Requirements
 
 The tests need the `dev` extra, which includes Playwright, Pillow and numpy

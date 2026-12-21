@@ -203,8 +203,8 @@ exclude = ["tests*", "readme*", "resources*", "venv*", ".venv*", "node_modules*"
 # Non-Python files that must ship in the wheel:
 # - util/*.json: templates loaded at import time
 # - agent_skills/*/*.md: the agent skills installed by the canvasxpress CLI
-# - render/resources/*.js: the shared loader and fill scripts (read at
-#   import time and served by Dash and NiceGUI), the CanvasXpress React wrapper
+# - render/resources/*.js: the shared loader, placement and fill scripts (read
+#   at import time and served by Dash and NiceGUI), the CanvasXpress React wrapper
 #   and Dash component, served by Dash, and the NiceGUI Vue component
 "canvasxpress" = [
     "version.txt",

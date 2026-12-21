@@ -6,7 +6,9 @@ in `canvasxpress.render` to put CanvasXpress charts into each runtime context.
 - `CXChartAssets`: the canvas element and initialization JavaScript of a chart.
 - `CXHtmlDocument`: arranges charts and provides them as a page, a fragment, or
   separate parts, optionally following the width and/or height of their
-  container (`fill_to_width`, `fill_to_height`, implemented by `FILL_JS`).
+  container (`fill_to_width`, `fill_to_height`, implemented by `FILL_JS`). Its
+  charts are created through `PLACE_JS`, which copes with pages that change
+  after they load, such as notebooks, Shiny outputs and htmx swaps.
 - `temp_directory()`, `page_file_name()` and `write_html_file()`: where pages are
   written and what they are called.
 """
@@ -14,6 +16,8 @@ in `canvasxpress.render` to put CanvasXpress charts into each runtime context.
 from canvasxpress.render.context.assets import (
     FILL_JS,
     LOADER_JS,
+    PLACE_JS,
+    TARGET_VARIABLE,
     CXChartAssets,
     CXLibraryAssets,
     escape_script,
@@ -40,6 +44,8 @@ from canvasxpress.render.context.files import (
 __all__ = [
     "FILL_JS",
     "LOADER_JS",
+    "PLACE_JS",
+    "TARGET_VARIABLE",
     "CXChartAssets",
     "CXLibraryAssets",
     "escape_script",

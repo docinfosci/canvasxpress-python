@@ -230,8 +230,9 @@ script to the page head. Both placeholders add the same head content, and Shiny 
 
 > **Give outputs and charts different IDs.** An output's `id` and a chart's `render_to` both become
 > `id` attributes in the page. Here the outputs are `stripes_view` and `anomaly_view`, and the charts
-> `stripes` and `anomaly`. If they were the same, CanvasXpress would find the output's `<div>` instead
-> of its own canvas; see [Troubleshooting](#troubleshooting).
+> `stripes` and `anomaly`. If they were the same, canvasxpress would draw each chart under a unique
+> ID such as `stripes_<token>` (and log a warning in the browser console), so JavaScript that looks a
+> chart up by its `render_to` would not find it.
 
 Shiny styles pages with [Bootstrap 5](https://getbootstrap.com/) and its card, value box and sidebar
 components. The look comes from a short stylesheet, `STYLE`, added to the head: the dark header
@@ -392,7 +393,7 @@ Shiny's [deployment guide](https://shiny.posit.co/py/docs/deploy.html).
 |---|---|
 | `RuntimeError: graph() cannot identify the target context ... no Shiny session is active` | `graph()` was called outside a render function, such as at module level. Call it inside `@render.ui`, or use `CXShinyWidget` directly. Releases before this fix could not detect Shiny at all; with one of those, set `os.environ["CANVASXPRESS_TARGET_CONTEXT"] = "shiny"`. |
 | A blank card, and `CanvasXpress is not defined` in the browser console | The library is not in the page. Use `output_canvasxpress(id)`, not `ui.output_ui(id)`, for at least one chart. If it is there, the browser cannot reach the CanvasXpress CDN: allow it, or serve the library yourself and point `CanvasXpress.set_js_library_url()` and `set_css_library_url()` at your copy. |
-| A large empty square below a chart, and the chart does not change with the controls | The output's ID is the same as the chart's `render_to`. Rename one, such as `output_canvasxpress("stripes_view")` for a chart with `render_to="stripes"`. |
+| The browser console says *Another element has the ID stripes; its chart is drawn as stripes_...* | The output's ID is the same as the chart's `render_to`. The chart still draws, under a unique ID; rename one, such as `output_canvasxpress("stripes_view")` for a chart with `render_to="stripes"`, so that the chart keeps its ID. |
 | `fill_to_height` has no effect | The container takes its height from its content. Give the card a height, such as `ui.card(..., height="60vh")`, and use `output_canvasxpress(id, fill=True)`. |
 | Two charts show the same thing, or one replaces another | Two charts share a `render_to` ID. Give each its own. |
 

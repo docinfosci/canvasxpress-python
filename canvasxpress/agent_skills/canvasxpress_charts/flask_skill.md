@@ -51,9 +51,10 @@ from canvasxpress.render.context import (
 
 ### Rules for Web Pages
 
-1. **Unique `render_to` per chart on a page.** `render_to` becomes the canvas element's `id`; two charts with the
-   same ID on one page overwrite each other (charts in one `CXHtmlDocument` are given unique IDs, separate
-   fragments are not checked).
+1. **Unique `render_to` per chart on a page.** `render_to` becomes the canvas element's `id`. Charts in one
+   `CXHtmlDocument` are given unique IDs; a fragment whose chart ID is already in the page draws its chart under a
+   unique `<id>_<token>` ID (with a console warning), so page JavaScript that looks it up by `render_to` will not
+   find it. Fragments swapped in by htmx are drawn after htmx settles.
 2. **Load the library once, before the charts:** `CXLibraryAssets.current().tags()` in `<head>`, or use `page()`.
    Without it the browser reports `CanvasXpress is not defined`.
 3. **`| safe` only canvasxpress-built HTML.** Flask (for `.html` templates) and Starlette's `Jinja2Templates` turn

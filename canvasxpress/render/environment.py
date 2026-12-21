@@ -232,6 +232,11 @@ def is_ipython_available() -> bool:
         True if IPython is available with an active shell (Jupyter notebook or qtconsole),
         False otherwise.
     """
+    # A running IPython shell has imported IPython; importing it here would only
+    # slow scripts down.
+    if "IPython" not in sys.modules:
+        return False
+
     try:
         from IPython import get_ipython
 

@@ -82,7 +82,8 @@ newest NiceGUI that each Python can run. Every supported Python gets a working, 
 See the [NiceGUI guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/nicegui/README.md).
 
 **Examples gallery** — The [`examples`](https://github.com/docinfosci/canvasxpress-python/blob/main/examples) folder
-has one complete app per platform: NiceGUI, Streamlit, Dash, Shiny, Flask, FastAPI, Jupyter and a plain script. Each
+has one complete app per platform: NiceGUI, Streamlit, Dash, Shiny, Flask, FastAPI, Jupyter, RStudio and a plain
+script. Each
 recreates the same *A Warming World* dashboard from NASA's GISTEMP temperature record. Each one comes with an in-depth
 guide to building a CanvasXpress experience on that platform. See [Examples](#application-notebook-and-console-examples)
 below.
@@ -93,6 +94,18 @@ below.
 because the framework is installed or imported. It checks again at every call. Shiny for Python apps are now detected
 without `CANVASXPRESS_TARGET_CONTEXT`. A script that only imports Dash, Shiny or Streamlit no longer renders for that
 framework by mistake, and when `graph()` cannot identify the context its error message says why.
+
+**Charts in pages that change** — Charts built by the package now cope with pages that change after they load.
+Charts with the same `render_to` in two notebook cells each keep their own chart. A Shiny output named like its chart
+no longer breaks it. Charts in HTML swapped in by [htmx](https://htmx.org/) are no longer blanked or shrunk on the
+second swap. Every chart is also available to page JavaScript as the global `chart_<render_to>`, including in pages
+that load the library on demand. A chart keeps exactly its `render_to` ID unless another element already has it, in
+which case it is drawn under a unique ID and a warning is logged in the browser console.
+
+**Image export** — `convert_to_image()` now works on Windows. Its Node.js packages are installed once into a private
+working folder instead of the current directory. Without Node.js it warns and returns `None`, as documented, instead
+of raising an error. A custom library URL set with `set_js_library_url()` or `set_css_library_url()` is no longer
+overridden by `set_cdn_edition()`.
 
 > **Deprecation warning:** Support for `CXGraphType` and `CXGraphTypeOptions` ends **January 2027**.
 > Migrate chart type declarations to the `str` values recognized by the CanvasXpress JavaScript library,
@@ -435,6 +448,10 @@ from canvasxpress.canvas import CanvasXpress
 CanvasXpress.set_js_library_url("http://localhost:8080/js")
 CanvasXpress.set_css_library_url("http://localhost:8080/css")
 ```
+
+A custom URL is used as given, even when an edition has been set with `set_cdn_edition()`: the edition only selects
+a version of the default CDN library and stylesheet. Set a URL back to `None` to return to the default (and to the
+edition, if one is set).
 
 ### Customizing Charts
 
@@ -950,7 +967,8 @@ Run with `python app.py` and open <http://127.0.0.1:8050>. Read the
 <summary><b>Shiny for Python</b>: <code>pip install "canvasxpress[shiny]"</code></summary>
 
 Place an `output_canvasxpress()` in the UI and return `graph(chart)` from a `@render.ui` function with the same name.
-The output's ID must differ from the chart's `render_to`, because both become element IDs on the page.
+Give the output an ID that differs from the chart's `render_to`: both become element IDs on the page, and a chart
+whose ID is taken is drawn under a unique one.
 
 ```python
 from shiny import App, render, ui
@@ -1084,14 +1102,19 @@ Run with `python app.py`. Read the
 <details>
 <summary><b>The RStudio IDE Viewer pane</b>: <code>pip install "canvasxpress[rstudio]"</code></summary>
 
-When Python runs inside RStudio, `graph()` detects the IDE and shows the chart in the Viewer pane. When a Quarto or
-R Markdown document is rendered to HTML, its CanvasXpress charts are embedded in the output as usual.
+When Python runs inside RStudio, through reticulate, `graph()` detects the IDE and shows the chart in the Viewer pane,
+one page per call. Shiny for Python apps run from RStudio's **Run App** button render as Shiny outputs.
+
+<img src="https://raw.githubusercontent.com/docinfosci/canvasxpress-python/main/examples/rstudio/screenshot.png" alt="The anomaly bar chart filling RStudio's Viewer pane" width="600">
 
 ```python
 from canvasxpress.plot import graph
 from charts import bar_chart
 
-graph(bar_chart())
+graph(bar_chart(), fill_to_width=True, fill_to_height=True)  # fills the Viewer pane
 ```
+
+Open `warming.py` in RStudio and run it with **Ctrl+Enter** or **Source**. Read the
+[RStudio guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/rstudio/README.md).
 
 </details>

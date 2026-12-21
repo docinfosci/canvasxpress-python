@@ -145,7 +145,7 @@ app_ui = ui.page_sidebar(
     ),
     ui.head_content(ui.tags.style(STYLE)),
     ui.output_ui("tiles"),
-    # An output's ID must differ from its chart's render_to: both become element IDs.
+    # An output's ID differs from its chart's render_to: both become element IDs.
     ui.card(output_canvasxpress("stripes_view")),
     ui.card(output_canvasxpress("anomaly_view")),
     title=ui.div(

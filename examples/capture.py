@@ -9,17 +9,20 @@ charts have drawn. Run from the repository root with the dev extra installed:
     python examples/capture.py nicegui dash # some of them
 
 Needs Playwright's Chromium (`python -m playwright install chromium`) and
-network access, as CanvasXpress loads from its CDN.
+network access, as CanvasXpress loads from its CDN. The rstudio example also
+needs R with the reticulate and rstudioapi packages; Rscript is found on the
+PATH or, on Windows, from R's registry entry.
 """
 
 import os
+import shutil
 import socket
 import subprocess
 import sys
 import time
 import urllib.request
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional
+from typing import Dict, List, NamedTuple, Optional, Tuple
 
 import psutil
 from playwright.sync_api import sync_playwright
@@ -41,6 +44,10 @@ class Example(NamedTuple):
     """The page to open: a URL path for a server, or a file the command writes."""
     server: bool = True
     """True for a server to open at http://127.0.0.1:{port}{path}; False for a page file."""
+    charts: Tuple[str, ...] = CHARTS
+    """The IDs of the charts to wait for."""
+    window: Optional[Dict[str, int]] = None
+    """The window size, if not WINDOW."""
 
 
 EXAMPLE_LIST: Dict[str, Example] = {
@@ -74,7 +81,35 @@ EXAMPLE_LIST: Dict[str, Example] = {
         path="examples/script/.capture/warming.html",
         server=False,
     ),
+    # RStudio's Viewer pane shows one chart per graph() call: the last of them.
+    "rstudio": Example(
+        ["{rscript}", "examples/rstudio/preview_viewer.R"],
+        path="examples/rstudio/.capture/viewer-2.html",
+        server=False,
+        charts=("anomaly",),
+        window={"width": 960, "height": 600},
+    ),
 }
+
+
+def rscript() -> str:
+    """The Rscript program, from the PATH or, on Windows, R's registry entry."""
+    found = shutil.which("Rscript")
+    if found:
+        return found
+    if sys.platform == "win32":
+        import winreg
+
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                with winreg.OpenKey(hive, r"Software\R-core\R") as key:
+                    home = winreg.QueryValueEx(key, "InstallPath")[0]
+            except OSError:
+                continue
+            candidate = Path(home) / "bin" / "Rscript.exe"
+            if candidate.exists():
+                return str(candidate)
+    raise RuntimeError("Rscript not found: install R, or put it on the PATH")
 
 
 def free_port() -> int:
@@ -113,10 +148,17 @@ def wait_for(url: str, process: subprocess.Popen) -> None:
 def capture(name: str, example: Example, browser) -> Optional[str]:
     """Captures one example. Returns a problem, or None on success."""
     port = free_port()
-    command = [
-        part.format(port=port, python=sys.executable) for part in example.command
-    ]
-    env = dict(os.environ, PORT=str(port), PYTHONUNBUFFERED="1")
+    tools = {"port": port, "python": sys.executable}
+    if any("{rscript}" in part for part in example.command):
+        tools["rscript"] = rscript()
+    command = [part.format(**tools) for part in example.command]
+    # RETICULATE_PYTHON has R's reticulate host this interpreter.
+    env = dict(
+        os.environ,
+        PORT=str(port),
+        PYTHONUNBUFFERED="1",
+        RETICULATE_PYTHON=sys.executable,
+    )
     env.pop("PYTEST_CURRENT_TEST", None)
     process = subprocess.Popen(command, cwd=str(REPO), env=env)
     try:
@@ -127,11 +169,11 @@ def capture(name: str, example: Example, browser) -> Optional[str]:
             process.wait(timeout=STARTUP_TIMEOUT_S)
             url = (REPO / example.path).resolve().as_uri()
 
-        page = browser.new_page(viewport=WINDOW)
+        page = browser.new_page(viewport=example.window or WINDOW)
         errors: List[str] = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url)
-        for chart in CHARTS:
+        for chart in example.charts:
             page.wait_for_function(
                 "id => [...document.querySelectorAll('canvas')].some("
                 "c => c.id === id || c.id.startsWith(id + '_'))"

@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Union
 
-from canvasxpress.canvas import CanvasXpress
+from canvasxpress.canvas import _DEFAULT_VERSIONED_JS_URL, CanvasXpress
 from canvasxpress.context.platform import (
     DEFAULT_KEY_SYMBOLS,
     MACOS_KEY_SYMBOLS,
@@ -70,7 +70,13 @@ class CXJSON(CXRenderable):
         if cx is None:
             raise ValueError("cx cannot be None.")
 
+        # The edition names the library version only when the edition's CDN
+        # library is in use, not a custom library URL.
         current_version = CanvasXpress.cdn_edition()
+        if current_version is not None and CanvasXpress.js_library_url() != (
+            _DEFAULT_VERSIONED_JS_URL.replace("@cx_version@", current_version)
+        ):
+            current_version = None
         if current_version is None:
             current_version = query_latest_canvasxpress_version()
 
