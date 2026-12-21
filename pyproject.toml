@@ -116,6 +116,14 @@ all = [
     "ipywidgets",
     "shinywidgets",
     "rpy2",
+    "nicegui>=4 ; python_full_version >= '3.11'",
+]
+# NiceGUI 4 requires Python 3.11+, while the package supports 3.8+. The marker
+# keeps the nicegui and all extras installable on older Pythons, where NiceGUI
+# is left out; canvasxpress.render.nicegui then raises CXUnsupportedPlatformError
+# when used (see require_nicegui_support in canvasxpress/render/environment.py).
+nicegui = [
+    "nicegui>=4 ; python_full_version >= '3.11'",
 ]
 
 # ── Entry points (CLI) ──────────────────────────────────────────────────────
@@ -167,7 +175,7 @@ version = {file = "canvasxpress/version.txt"}
 #   uv add <package>                   # record a dependency (updates uv.lock)
 # CircleCI does not use `uv sync`: each job creates ./venv and runs
 # `uv pip install ".[all]"` / `".[dev]"` against its fixed Python image.
-no-build = [
+no-build-package = [
     # pywinpty (Windows-only, via jupyter-server) has an sdist that requires
     # MSVC; accept wheels only so resolution and sync never try to build it.
     "pywinpty",
@@ -185,8 +193,8 @@ exclude = ["tests*", "readme*", "resources*", "venv*", ".venv*", "node_modules*"
 # - util/*.json: templates loaded at import time
 # - agent_skills/*/*.md: the agent skills installed by the canvasxpress CLI
 # - render/resources/*.js: the shared loader and fill scripts (read at
-#   import time and served by Dash), and the CanvasXpress React wrapper and Dash
-#   component, served by Dash
+#   import time and served by Dash and NiceGUI), the CanvasXpress React wrapper
+#   and Dash component, served by Dash, and the NiceGUI Vue component
 "canvasxpress" = [
     "version.txt",
     "util/*.json",

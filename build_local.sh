@@ -85,7 +85,7 @@ uv run --no-project --with pytz --with gitpython python ./build_pkg_setup.py
 # `uv sync` creates/updates .venv (interpreter pinned by .python-version) and
 # installs the project plus the chosen extras from pyproject.toml, keeping
 # uv.lock in step. CircleCI uses a separate ./venv built with `uv pip install`.
-EXTRA_ARGS=(--extra dash --extra jupyter --extra streamlit --extra shiny --extra dev)
+EXTRA_ARGS=(--extra dash --extra jupyter --extra streamlit --extra shiny --extra nicegui --extra dev)
 if command -v R &> /dev/null; then
     EXTRA_ARGS=(--extra all --extra dev)
 fi

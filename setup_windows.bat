@@ -96,11 +96,13 @@ call :print_ok "Python !PY_VER! [!PYTHON_EXE!]"
 :: -- R (for rpy2 - optional) -------------------------------------------------
 call :print_header "R"
 
-:: The R installer does not add R to PATH, so also look in Program Files.
+:: The R installer does not add R to PATH, so also look where it installs:
+:: Program Files (all users) and %LOCALAPPDATA%\Programs (current user only,
+:: which is what winget installs without administrator rights).
 set "R_FOUND="
 where R >nul 2>&1 && set "R_FOUND=1"
 if not defined R_FOUND (
-    for /d %%d in ("%ProgramFiles%\R\R-*") do (
+    for /d %%d in ("%ProgramFiles%\R\R-*" "%LOCALAPPDATA%\Programs\R\R-*") do (
         if exist "%%d\bin\R.exe" (
             set "R_HOME=%%d"
             set "R_FOUND=1"
@@ -116,8 +118,8 @@ if defined R_FOUND (
 ) else (
     call :print_info "R not found - rpy2 extra will be skipped."
     call :print_info "Install if needed: winget install RProject.R"
-    set "EXTRAS=dash,jupyter,streamlit,shiny,dev"
-    set "EXTRA_ARGS=--extra dash --extra jupyter --extra streamlit --extra shiny --extra dev"
+    set "EXTRAS=dash,jupyter,streamlit,shiny,nicegui,dev"
+    set "EXTRA_ARGS=--extra dash --extra jupyter --extra streamlit --extra shiny --extra nicegui --extra dev"
 )
 
 :: -- Git ---------------------------------------------------------------------

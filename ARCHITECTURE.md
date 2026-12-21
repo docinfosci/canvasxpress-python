@@ -15,8 +15,8 @@ canvasxpress-python is a Python proxy to the CanvasXpress **JavaScript**
 charting library (loaded from a CDN at render time). Python objects describe a
 chart — data, configuration, events, dimensions — and the package's job is to
 turn that description into HTML/CSS/JavaScript in whatever context the user is
-in: Jupyter, Streamlit, Dash, Shiny, RStudio, a browser page, an image, or
-plain JSON.
+in: Jupyter, Streamlit, Dash, Shiny, NiceGUI, RStudio, a browser page, an
+image, or plain JSON.
 
 Two invariants follow from that design:
 
@@ -46,11 +46,12 @@ canvasxpress/
 │   └── platform.py          OS and default-browser detection (for the browser popup renderer)
 ├── render/
 │   ├── base.py              CXRenderable / CXRenderAssociation: the renderer base classes
-│   ├── environment.py       CANVASXPRESS_TARGET_CONTEXT env override for graph()
+│   ├── environment.py       Context detection for graph(), CANVASXPRESS_TARGET_CONTEXT override, platform gates (require_nicegui_support, CXUnsupportedPlatformError)
 │   ├── jupyter.py           CXNoteBook (IPython display objects) + inject_cx_assets()
 │   ├── streamlit.py         plot(): Custom Components v2 (or iframes on old releases)
 │   ├── dash.py              CXDashElement: the Dash component, defined in Python
 │   ├── shiny.py             Shiny tags/outputs + render objects for Shiny and RStudio viewers
+│   ├── nicegui.py           CXNiceGUIElement: a NiceGUI element (Python 3.11+ / NiceGUI 4, gated)
 │   ├── rstudio.py           CXHtml for RStudio
 │   ├── popup.py             CXBrowserPopup: saved page + local browser window
 │   ├── image.py             PNG export through Node.js
@@ -85,7 +86,7 @@ CXHtmlDocument                               # render/context/document.py
 page() / fragment(library) / layout_html()+scripts_html() / layout_html()+loader_js()
         │
         ▼
-each renderer (jupyter, streamlit, dash, shiny, rstudio, popup, ...)
+each renderer (jupyter, streamlit, dash, shiny, nicegui, rstudio, popup, ...)
 ```
 
 ### 3.1 The three building blocks
@@ -102,7 +103,7 @@ each renderer (jupyter, streamlit, dash, shiny, rstudio, popup, ...)
 |---|---|---|
 | `LIBRARY_NONE` | The page already provides it (e.g. a Shiny app head); only a license tag is added | embedded contexts |
 | `LIBRARY_TAGS` | `<link>` + license + library `<script>` elements precede the charts; the browser parses them in order | saved pages, Quarto/RMD documents, classic notebooks' exported pages |
-| `LIBRARY_LOADER` | A `<script>` element runs `window.canvasxpress.loadLibrary(...)` from `canvasxpress-loader.js`, which loads the stylesheet, then the **license, then the library**, once per page, and only then runs the chart code | live pages that are already displayed: Jupyter outputs, Streamlit components, the repr display hook |
+| `LIBRARY_LOADER` | A `<script>` element runs `window.canvasxpress.loadLibrary(...)` from `canvasxpress-loader.js`, which loads the stylesheet, then the **license, then the library**, once per page, and only then runs the chart code | live pages that are already displayed: Jupyter outputs, Streamlit components, the Dash and NiceGUI components, the repr display hook |
 
 **There is exactly one on-demand loader** (`canvasxpress-loader.js`, exposed as
 `LOADER_JS` in Python). It dedupes script loads by URL on
@@ -151,7 +152,7 @@ which is safe because such code runs at display time, not import time. Do not
 |---|---|
 | `graph(cx, ...)` (`plot.py`) | Detects the context (installed framework extras, running app, or `CANVASXPRESS_TARGET_CONTEXT`) and dispatches to the matching renderer. The primary user API |
 | `cx_*` builders (`eval.py`) | Convenience builders (`cx_roc`, `cx_pr`, `cx_confusion`, `cx_calibration`, `cx_learning_curve`, `cx_importance`, `cx_shap`) that compute ROC/PR sweeps, AUC, average precision, calibration bins/ECE, confusion counts, and mean absolute SHAP in pure Python from a caller's DataFrame and return ready-to-render `CanvasXpress` objects; a WARNING is logged on the `canvasxpress-python` logger when built against a pinned engine edition older than 73.8.0 |
-| The renderers (`render/*.py`) | Explicit, per-platform rendering: `CXNoteBook`, Streamlit `plot()`, `CXDashElement`, Shiny outputs, `CXHtml` (RStudio), `CXBrowserPopup`, image export |
+| The renderers (`render/*.py`) | Explicit, per-platform rendering: `CXNoteBook`, Streamlit `plot()`, `CXDashElement`, Shiny outputs, `CXNiceGUIElement` / NiceGUI `plot()`, `CXHtml` (RStudio), `CXBrowserPopup`, image export |
 | `CanvasXpress._repr_mimebundle_` | The IPython display hook: a `CanvasXpress` object that is the result of a notebook cell (or passed to `display()`) renders on its own. It emits `text/plain` (= `repr()`), `text/html` (`CXHtmlDocument.fragment(LIBRARY_LOADER)` — canvas + escaped shared-loader script), and `application/javascript` (`CXHtmlDocument.loader_js()` — the same loader, which is exactly what `IPython.display.Javascript` emits). It is built from the shared layer per §3, so the hook and `CXNoteBook` cannot drift. Only IPython's display machinery invokes it; plain-Python platforms are never affected |
 | `render/context` directly | Advanced users build pages themselves: `CXHtmlDocument([...]).page()` / `.fragment(LIBRARY_TAGS)` |
 
@@ -169,18 +170,51 @@ which is safe because such code runs at display time, not import time. Do not
 | Streamlit | `plot()` | `LIBRARY_LOADER` (in-app) | Custom Components v2 renders in the app DOM (charts share one library copy, can broadcast); iframes + `page()` on older releases. `fill_to_width`/`fill_to_height` via `FILL_JS` |
 | Dash | `CXDashElement` | `LIBRARY_LOADER` (in-app) | Component defined in Python (`render/dash.py`), backed by `canvasxpress-react.js` which uses the shared loader |
 | Shiny | tags/outputs in `shiny.py` | `LIBRARY_NONE` | The app head provides the library; a license is still loaded |
+| NiceGUI | `CXNiceGUIElement` | `LIBRARY_LOADER` (in-app) | A NiceGUI element backed by the Vue component `canvasxpress_nicegui.js`, which NiceGUI loads as an ES module; the shared loader and fill scripts are registered as NiceGUI libraries and imported by it. Charts render in the page DOM (one library copy, can broadcast); duplicate `render_to` IDs get a suffix as in Streamlit. Gated: see §5.1 |
 | RStudio | `CXHtml` | `LIBRARY_TAGS` / `LIBRARY_LOADER` | Same naming as Jupyter for `output_file` directories |
 | Browser | `CXBrowserPopup` | `LIBRARY_TAGS` | Saved in a per-user temp folder, named after the charts (`files.py`), opened locally; browser/OS detection via `context/platform.py` |
 | Image | `image.py` | — | PNG through Node.js + the JS library (no HTML at all) |
 | JSON | `json.py` | — | `convert_to_reproducible_json`: the `{data, config, ...}` spec with no HTML/JS |
+
+`graph()` detects, in order: Jupyter, NiceGUI, Dash, RStudio, Shiny, Streamlit
+(`get_target_context()`). NiceGUI is detected only while a NiceGUI page is being
+built (`is_nicegui_active()`; NiceGUI is never imported for detection), and it
+must precede Streamlit, which is chosen whenever Streamlit is merely installed.
+
+### 5.1 Platform gates (renderers that need a newer Python)
+
+The package supports Python 3.8+, but a framework may need a newer Python
+(NiceGUI 4 needs 3.11+). Such a renderer is gated at two layers, and both are
+required:
+
+1. **Install**: the framework extra carries an environment marker
+   (`nicegui>=4 ; python_full_version >= '3.11'`, also in `all`), so the extra
+   stays installable on older Pythons and the framework is simply left out.
+   Packaging cannot fail or warn for one extra, so this layer is silent.
+2. **Use**: the renderer module calls its gate
+   (`require_nicegui_support()` in `render/environment.py`) at import, before
+   importing the framework. On an unsupported Python or framework release it
+   logs at ERROR on the `canvasxpress-python` logger and raises
+   `CXUnsupportedPlatformError` (a `RuntimeError`, so `except ImportError` does
+   not hide it), naming the found and required versions. `graph()` reaches the
+   same gate through the renderer import, so a detected context on an
+   unsupported platform fails loudly rather than drawing elsewhere.
+
+The renderer module itself stays Python 3.8 syntax (vermin checks it); only the
+framework it imports needs the newer Python.
 
 ---
 
 ## 6. Shipped JavaScript Resources (`render/resources/`)
 
 Plain JavaScript, no build step, no npm dependency; each is read into Python at
-import time (`LOADER_JS`, `FILL_JS`) or served to the host page (Dash, React).
-They must stay readable, ES5-compatible, and free of build tooling.
+import time (`LOADER_JS`, `FILL_JS`) or served to the host page (Dash, React,
+NiceGUI). They must stay readable, ES5-compatible, and free of build tooling.
+The one exception is `canvasxpress_nicegui.js`, which must be an ES module
+(`import`/`export default`) because NiceGUI loads Vue components that way; it is
+otherwise ES5. Its name uses an underscore because NiceGUI turns a component's
+file name into a JavaScript identifier. The loader and fill scripts stay classic scripts that also work
+when imported as modules (they only touch `window.canvasxpress`).
 
 | File | Defines |
 |---|---|
@@ -188,6 +222,7 @@ They must stay readable, ES5-compatible, and free of build tooling.
 | `canvasxpress-fill.js` | `window.canvasxpress.fillContainer(...)` — `fill_to_width`/`fill_to_height` via a debounced `ResizeObserver`/window resize; package behavior, distinct from the CanvasXpress `resizable` config |
 | `canvasxpress-react.js` | The CanvasXpress React wrapper used by the Dash component; uses the loader |
 | `canvasxpress-dash.js` | The `CXDashElement` Dash component script |
+| `canvasxpress_nicegui.js` | The Vue component behind `CXNiceGUIElement`; imports the loader and fill scripts, which the element registers as NiceGUI libraries named `canvasxpress-loader` and `canvasxpress-fill` |
 
 Non-Python files must be listed in `[tool.setuptools.package-data]` in
 `pyproject.toml` (and `MANIFEST.in`) or they are left out of the wheel.
@@ -230,7 +265,8 @@ adapter: build the HTML/JS/CSS through `CXHtmlDocument` / `CXChartAssets` /
 in `pyproject.toml`, wire detection into `plot.py`, add a subskill under
 `canvasxpress/agent_skills/canvasxpress_charts/`, and add platform visual tests
 under `tests/functional/platform/<platform>/` (canon shared across platforms —
-see `tests/functional/platform/README.md`).
+see `tests/functional/platform/README.md`). If the framework needs a newer
+Python than 3.8, gate it at both layers (§5.1), as `render/nicegui.py` does.
 
 **Add a representation to the IPython display hook.** Extend
 `CanvasXpress._repr_mimebundle_`. The new representation must be produced by the

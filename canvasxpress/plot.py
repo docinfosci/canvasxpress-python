@@ -5,6 +5,7 @@ from canvasxpress.render.environment import (
     CONTEXT_BROWSER,
     CONTEXT_DASH,
     CONTEXT_JUPYTER,
+    CONTEXT_NICEGUI,
     CONTEXT_RSTUDIO,
     CONTEXT_SHINY,
     CONTEXT_STREAMLIT,
@@ -92,7 +93,13 @@ def graph(
     - jupyter
     - dash
     - streamlit
+    - nicegui
     - browser
+
+    In a NiceGUI app, `graph` creates a `CXNiceGUIElement` in the page or
+    container being built and returns it. NiceGUI support requires Python 3.11
+    or newer and NiceGUI 4; on older releases `graph` raises
+    `CXUnsupportedPlatformError` rather than drawing the chart elsewhere.
 
     By default a chart is drawn at the `width` and `height` it was configured
     with. `fill_to_width` and `fill_to_height` instead size the chart to the
@@ -184,6 +191,15 @@ def graph(
         else:
             display(content)
 
+    elif _context == CONTEXT_NICEGUI:
+        # Raises CXUnsupportedPlatformError on a Python or NiceGUI release that
+        # the NiceGUI renderer does not support.
+        from canvasxpress.render.nicegui import plot as nicegui_plot
+
+        return nicegui_plot(
+            canvas, fill_to_width=fill_to_width, fill_to_height=fill_to_height
+        )
+
     elif _context == CONTEXT_STREAMLIT:
         from canvasxpress.render import streamlit
 
@@ -206,5 +222,5 @@ def graph(
             "from canvasxpress.render to illustrate the CanvasXpress object, which requires "
             "the proper canvasxpress package option to be installed (for example, pip install "
             "canvasxpress[shiny]) or set the environment variable CANVASXPRESS_TARGET_CONTEXT "
-            "to be one of rstudio, shiny, jupyter, streamlit, dash, or browser."
+            "to be one of rstudio, shiny, jupyter, streamlit, dash, nicegui, or browser."
         )

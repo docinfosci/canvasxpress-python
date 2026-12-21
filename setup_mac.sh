@@ -98,7 +98,7 @@ print_header "R"
 if ! command_exists R; then
     print_info "R not found — rpy2 extra will be skipped."
     print_info "Install via Homebrew if needed: brew install r"
-    EXTRA_ARGS=(--extra dash --extra jupyter --extra streamlit --extra shiny --extra dev)
+    EXTRA_ARGS=(--extra dash --extra jupyter --extra streamlit --extra shiny --extra nicegui --extra dev)
 else
     print_ok "R $(R --version | head -1)"
     EXTRA_ARGS=(--extra all --extra dev)
