@@ -43,6 +43,7 @@
 | **Python Package Author & Maintainer** | [Dr. Todd C. Brett](https://www.linkedin.com/in/toddbrett/) |
 | **R Package Author & Maintainer** | [Dr. Constance M. Brett](https://www.linkedin.com/in/conniebprofile/) |
 | **Contributors** | Dr. Jennifer Walker · Eng. Mennahtullah Mabrouk · Eng. Mohamed Ali |
+| **AI Agents** | Made with ❤️ by People with a little help from Qwen and Claude. |
 
 ### Quick Start
 
