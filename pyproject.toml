@@ -1,13 +1,12 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# Project metadata — single source of truth for packaging, publishing and tool
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Project metadata â€” single source of truth for packaging, publishing and tool
 # configuration.  Replaces the requirements-*.txt chain that previously drove
 # the pip-based build.
-# ─────────────────────────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 [project]
 name = "canvasxpress"
-dynamic = ["version"]
+dynamic = ["version", "readme"]
 description = "CanvasXpress for Python"
-readme = "README.md"
 requires-python = ">=3.8"
 
 authors = [
@@ -35,6 +34,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
 ]
 
 keywords = [
@@ -57,11 +57,10 @@ keywords = [
     "svg",
 ]
 
-# ── Core dependencies ───────────────────────────────────────────────────────
+# â”€â”€ Core dependencies â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # These are the packages always installed (equivalent to pip install canvasxpress)
 dependencies = [
-    # TODO: Remove <9.0.0 ceiling when deepdiff 9.x supports Python 3.15 (cachebox/PyO3 caught up).
-    "deepdiff<9.0.0",
+    "deepdiff",
     "gitpython",
     "pytz",
     "pandas",
@@ -77,7 +76,6 @@ jupyter = [
     "jupyter",
     "IPython>=7",
     "beautifulsoup4>=4",
-    "minify-html",
     "requests",
     "jupytext",
 ]
@@ -104,8 +102,8 @@ dev = [
     "ruff>=0.9",
     "twine>=6.0",
     "invoke>=2.0",
-    "playwright>=1.40 ; python_full_version < '3.15'",
-    "scikit-image>=0.19 ; python_full_version < '3.15'",
+    "playwright>=1.40",
+    "pillow",
 ]
 all = [
     "dash",
@@ -116,21 +114,29 @@ all = [
     "ipywidgets",
     "shinywidgets",
     "rpy2",
+    "nicegui>=2.24 ; python_full_version < '3.9'",
+    "nicegui>=3.0 ; python_full_version >= '3.9' and python_full_version < '3.10'",
+    "nicegui>=3.7 ; python_full_version >= '3.10' and python_full_version < '3.11'",
     "nicegui>=4 ; python_full_version >= '3.11'",
 ]
-# NiceGUI 4 requires Python 3.11+, while the package supports 3.8+. The marker
-# keeps the nicegui and all extras installable on older Pythons, where NiceGUI
-# is left out; canvasxpress.render.nicegui then raises CXUnsupportedPlatformError
-# when used (see require_nicegui_support in canvasxpress/render/environment.py).
+# Later NiceGUI releases drop older Pythons, so each Python gets the newest
+# NiceGUI it supports: 2.24 on 3.8, 3.6 on 3.9, 3.19 on 3.10 and 4.x on 3.11+
+# (NICEGUI_EDITIONS in canvasxpress/render/environment.py). A floor per Python
+# keeps uv's universal lock from settling every Python on the oldest of them.
+# Without a supported NiceGUI, canvasxpress.render.nicegui raises
+# CXUnsupportedPlatformError (see require_nicegui_support).
 nicegui = [
+    "nicegui>=2.24 ; python_full_version < '3.9'",
+    "nicegui>=3.0 ; python_full_version >= '3.9' and python_full_version < '3.10'",
+    "nicegui>=3.7 ; python_full_version >= '3.10' and python_full_version < '3.11'",
     "nicegui>=4 ; python_full_version >= '3.11'",
 ]
 
-# ── Entry points (CLI) ──────────────────────────────────────────────────────
+# â”€â”€ Entry points (CLI) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 [project.scripts]
 canvasxpress = "canvasxpress.agent_skills.registry:cli"
 
-# ── Entry points (legacy plugin registry — kept for compatibility) ───────────
+# â”€â”€ Entry points (legacy plugin registry â€” kept for compatibility) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 [project.entry-points."canvasxpress.skills"]
 canvasxpress_charts = "canvasxpress.agent_skills.canvasxpress_charts"
 canvasxpress_events = "canvasxpress.agent_skills.canvasxpress_events"
@@ -140,15 +146,15 @@ canvasxpress_validator = "canvasxpress.agent_skills.canvasxpress_validator"
 [project.entry-points."agent_skills.plugins"]
 canvasxpress = "canvasxpress.agent_skills.registry:discover_skills"
 
-# ── Project URLs ────────────────────────────────────────────────────────────
+# â”€â”€ Project URLs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 [project.urls]
 Homepage = "https://github.com/docinfosci/canvasxpress-python"
 Documentation = "https://github.com/docinfosci/canvasxpress-python"
 Repository = "https://github.com/docinfosci/canvasxpress-python.git"
 
-# ─────────────────────────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Build system
-# ─────────────────────────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 [build-system]
 requires = [
     "setuptools>=58.2",
@@ -156,16 +162,21 @@ requires = [
 ]
 build-backend = "setuptools.build_meta"
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Dynamic version — read from canvasxpress/version.txt (generated, git-ignored;
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Dynamic version â€” read from canvasxpress/version.txt (generated, git-ignored;
 # non-.py so coverage/coveralls never try to parse it as Python source)
-# ─────────────────────────────────────────────────────────────────────────────
+# Dynamic readme â€” README.pypi.md (generated, git-ignored) is README.md with
+# its links to the repository's main branch pointed at develop for development
+# builds (TestPyPI), and unchanged for release builds (PyPI); see
+# build_pkg_setup.py.
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 [tool.setuptools.dynamic]
 version = {file = "canvasxpress/version.txt"}
+readme = {file = ["README.pypi.md"], content-type = "text/markdown"}
 
-# ─────────────────────────────────────────────────────────────────────────────
-# uv — local development workflow
-# ─────────────────────────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# uv â€” local development workflow
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 [tool.uv]
 # The local development environment is uv-managed (.venv; interpreter pinned
 # by .python-version). `uv sync` installs the project plus the chosen extras
@@ -181,9 +192,9 @@ no-build-package = [
     "pywinpty",
 ]
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Setuptools — explicit package discovery
-# ─────────────────────────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Setuptools â€” explicit package discovery
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 [tool.setuptools.packages.find]
 include = ["canvasxpress*"]
 exclude = ["tests*", "readme*", "resources*", "venv*", ".venv*", "node_modules*"]
@@ -202,14 +213,14 @@ exclude = ["tests*", "readme*", "resources*", "venv*", ".venv*", "node_modules*"
     "render/resources/*.js",
 ]
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Ruff — linting and formatting (Black-compatible)
-# ─────────────────────────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Ruff â€” linting and formatting (Black-compatible)
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 [tool.ruff]
 line-length = 88
 target-version = "py38"
 exclude = [
-    "tests",           # Test suite — style differences acceptable
+    "tests",           # Test suite â€” style differences acceptable
 ]
 
 [tool.ruff.format]
@@ -227,12 +238,12 @@ select = [
     "UP",   # pyupgrade
 ]
 ignore = [
-    "E501",  # line-length — handled by formatter
-    "E721",  # type() comparisons — acceptable in assertions
-    "UP006", # use built-in generics (List → list) — incompatible with Python 3.8
-    "UP007", # use X | Y union syntax — incompatible with Python 3.8
-    "UP035", # typing.X is deprecated — but List/Union needed for 3.8 compat
-    "UP036", # version block outdated — would remove 3.8 compatibility guards
+    "E501",  # line-length â€” handled by formatter
+    "E721",  # type() comparisons â€” acceptable in assertions
+    "UP006", # use built-in generics (List â†’ list) â€” incompatible with Python 3.8
+    "UP007", # use X | Y union syntax â€” incompatible with Python 3.8
+    "UP035", # typing.X is deprecated â€” but List/Union needed for 3.8 compat
+    "UP036", # version block outdated â€” would remove 3.8 compatibility guards
 ]
 
 [tool.ruff.lint.isort]

@@ -2,9 +2,9 @@
 Tests for NiceGUI support: the platform gate (`require_nicegui_support`), NiceGUI
 detection, `graph()` dispatch, and the `CXNiceGUIElement` renderer.
 
-NiceGUI 4 needs Python 3.11+, but these tests must also run on Python 3.8 in CI,
-so the renderer is exercised against a stand-in for NiceGUI's `Element`. A test
-with the real NiceGUI runs where it is installed.
+The renderer is exercised against a stand-in for NiceGUI's `Element`, so these
+tests run without NiceGUI. A test with the real NiceGUI runs where it is
+installed: 2.24 on Python 3.8 up to 4.x on Python 3.11+.
 """
 
 import logging
@@ -21,12 +21,13 @@ from canvasxpress.render.environment import (
     CANVASXPRESS_TARGET_CONTEXT,
     CONTEXT_NICEGUI,
     CONTEXT_STREAMLIT,
-    NICEGUI_MIN_PYTHON,
+    NICEGUI_EDITIONS,
     NICEGUI_MIN_VERSION,
     VALID_CONTEXTS,
     CXUnsupportedPlatformError,
     get_target_context,
     is_nicegui_active,
+    nicegui_edition,
     require_nicegui_support,
 )
 from canvasxpress.util.cx_logger import LOGGER_NAME
@@ -47,14 +48,20 @@ def _chart(render_to="nicegui_chart"):
 @pytest.fixture
 def supported(monkeypatch):
     """A platform the NiceGUI renderer supports."""
+    _platform(monkeypatch, (3, 13, 2), "4.2.0")
+
+
+def _python(monkeypatch, python):
+    """Reports another Python release to the environment module."""
     monkeypatch.setattr(
-        environment, "sys", types.SimpleNamespace(version_info=(3, 13, 2))
+        environment,
+        "sys",
+        types.SimpleNamespace(version_info=python, modules=sys.modules),
     )
-    monkeypatch.setattr(environment, "_nicegui_version", lambda: "4.2.0")
 
 
 def _platform(monkeypatch, python, nicegui):
-    monkeypatch.setattr(environment, "sys", types.SimpleNamespace(version_info=python))
+    _python(monkeypatch, python)
     monkeypatch.setattr(environment, "_nicegui_version", lambda: nicegui)
 
 
@@ -62,8 +69,47 @@ def _platform(monkeypatch, python, nicegui):
 
 
 def test_gate_constants():
-    assert NICEGUI_MIN_PYTHON == (3, 11)
-    assert NICEGUI_MIN_VERSION == (4, 0)
+    assert NICEGUI_MIN_VERSION == (2, 24)
+    # Oldest Python first, starting at the package's own minimum.
+    pythons = [python for python, _ in NICEGUI_EDITIONS]
+    assert pythons == sorted(pythons)
+    assert pythons[0] == (3, 8)
+
+
+@pytest.mark.parametrize(
+    "python, edition",
+    [
+        ((3, 8), "2.24"),
+        ((3, 8, 18), "2.24"),
+        ((3, 9), "3.6"),
+        ((3, 10, 12), "3.19"),
+        ((3, 11), "4"),
+        ((3, 15), "4"),
+    ],
+)
+def test_nicegui_edition(python, edition):
+    assert nicegui_edition(python) == edition
+
+
+def test_nicegui_edition_defaults_to_running_python(monkeypatch):
+    _python(monkeypatch, (3, 9, 1))
+    assert nicegui_edition() == "3.6"
+
+
+def test_editions_match_the_nicegui_extra():
+    # pyproject.toml floors the extra per Python; keep the two in step.
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[2] / "pyproject.toml").read_text(
+        encoding="utf-8"
+    )
+    for floor in (
+        '"nicegui>=2.24 ;',
+        '"nicegui>=3.0 ;',
+        '"nicegui>=3.7 ;',
+        '"nicegui>=4 ;',
+    ):
+        assert text.count(floor) == 2, floor  # in the nicegui and all extras
 
 
 def test_unsupported_platform_error_is_a_runtime_error_not_an_import_error():
@@ -92,24 +138,36 @@ def test_gate_passes_on_supported_platform(supported):
 
 
 @pytest.mark.parametrize(
-    "python, nicegui, problems",
+    "python, nicegui",
     [
-        ((3, 8, 18), "4.2.0", ["Python 3.8.18 is older than the required 3.11"]),
-        ((3, 10, 12), "4.2.0", ["Python 3.10.12 is older than the required 3.11"]),
-        ((3, 13, 2), "2.24.0", ["nicegui 2.24.0 is older than the required 4.0"]),
-        ((3, 13, 2), None, ["nicegui is not installed"]),
+        ((3, 8, 18), "2.24.2"),
+        ((3, 9, 1), "3.0.0"),
+        ((3, 10, 12), "3.19.0"),
+        ((3, 13, 2), "4.2.0"),
+        ((3, 13, 2), "2.24.0"),
+    ],
+)
+def test_gate_passes_on_every_supported_python(monkeypatch, python, nicegui):
+    _platform(monkeypatch, python, nicegui)
+    require_nicegui_support()
+
+
+@pytest.mark.parametrize(
+    "python, nicegui, problem, edition",
+    [
+        ((3, 8, 18), None, "nicegui is not installed", "Python 3.8 supports (2.24)"),
         (
-            (3, 8, 18),
-            "2.24.0",
-            [
-                "Python 3.8.18 is older than the required 3.11",
-                "nicegui 2.24.0 is older than the required 4.0",
-            ],
+            (3, 9, 1),
+            "2.23.3",
+            "nicegui 2.23.3 is installed",
+            "Python 3.9 supports (3.6)",
         ),
+        ((3, 13, 2), "1.4.0", "nicegui 1.4.0 is installed", "Python 3.13 supports (4)"),
+        ((3, 13, 2), None, "nicegui is not installed", "Python 3.13 supports (4)"),
     ],
 )
 def test_gate_raises_and_logs_on_unsupported_platform(
-    monkeypatch, caplog, python, nicegui, problems
+    monkeypatch, caplog, python, nicegui, problem, edition
 ):
     _platform(monkeypatch, python, nicegui)
 
@@ -118,10 +176,9 @@ def test_gate_raises_and_logs_on_unsupported_platform(
             require_nicegui_support()
 
     message = str(error.value)
-    assert "requires Python 3.11+ and nicegui>=4.0" in message
-    assert 'install "canvasxpress[nicegui]"' in message
-    for problem in problems:
-        assert problem in message
+    assert f"requires nicegui>=2.24, but {problem}" in message
+    assert 'Install "canvasxpress[nicegui]"' in message
+    assert edition in message
 
     # Logged as well, so that it is seen even if a caller swallows the error.
     assert [record.getMessage() for record in caplog.records] == [message]
@@ -303,7 +360,7 @@ def renderer(monkeypatch, supported):
 
 def test_renderer_import_raises_on_unsupported_platform(monkeypatch):
     monkeypatch.delitem(sys.modules, RENDERER, raising=False)
-    _platform(monkeypatch, (3, 10, 12), "4.2.0")
+    _platform(monkeypatch, (3, 10, 12), "2.20.0")
 
     import importlib
 
@@ -408,9 +465,6 @@ def test_plot(renderer):
 # -- The real NiceGUI ----------------------------------------------------------
 
 
-@pytest.mark.skipif(
-    sys.version_info < (3, 11), reason="NiceGUI 4 requires Python 3.11+"
-)
 def test_renderer_registers_with_real_nicegui():
     pytest.importorskip("nicegui")
     from nicegui import dependencies

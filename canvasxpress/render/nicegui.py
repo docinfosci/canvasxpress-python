@@ -8,9 +8,11 @@ and load CanvasXpress with the loader shared by every renderer (see
 `canvasxpress.render.context`), so the charts of a page share one copy of the
 library and can broadcast to each other.
 
-NiceGUI 4 requires Python 3.11 or newer, while the canvasxpress package supports
-Python 3.8. Importing this module on an older Python, or with an older NiceGUI,
-raises `CXUnsupportedPlatformError` (see `require_nicegui_support()`).
+Every Python release the package supports can use it: the `nicegui` extra
+installs the newest NiceGUI the running Python supports, from 2.24 on Python 3.8
+to 4.x on Python 3.11+ (see `NICEGUI_EDITIONS`). Importing this module without
+NiceGUI, or with a NiceGUI older than 2.24, raises `CXUnsupportedPlatformError`
+(see `require_nicegui_support()`).
 """
 
 import hashlib

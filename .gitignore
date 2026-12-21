@@ -313,6 +313,8 @@ coverage-results/
 
 # Generated version file (created by build_pkg_setup.py at build time)
 canvasxpress/version.txt
+# Generated long description for PyPI (created by build_pkg_setup.py at build time)
+README.pypi.md
 
 # Documentation Ignores
 build/**
@@ -339,3 +341,6 @@ plan.md
 
 # Platform visual test captures (approved images live in <framework>/expected/)
 tests/functional/platform/captures/
+
+# Example pages built only to be captured (examples/capture.py)
+examples/*/.capture/

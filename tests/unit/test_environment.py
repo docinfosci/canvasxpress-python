@@ -1,4 +1,6 @@
 import os
+import sys
+import types
 from unittest.mock import patch
 
 from canvasxpress.render.environment import (
@@ -103,7 +105,9 @@ def test_is_ipython_available_true_for_zmq_shell():
     """A ZMQInteractiveShell (Jupyter/qtconsole) is an available context."""
     import sys
 
-    with patch.dict(sys.modules, {"IPython": _fake_ipython_shell("ZMQInteractiveShell")}):
+    with patch.dict(
+        sys.modules, {"IPython": _fake_ipython_shell("ZMQInteractiveShell")}
+    ):
         assert is_ipython_available() is True
 
 
@@ -111,7 +115,9 @@ def test_is_ipython_available_false_for_terminal_shell():
     """A TerminalInteractiveShell (IPython in a terminal) is not an available context."""
     import sys
 
-    with patch.dict(sys.modules, {"IPython": _fake_ipython_shell("TerminalInteractiveShell")}):
+    with patch.dict(
+        sys.modules, {"IPython": _fake_ipython_shell("TerminalInteractiveShell")}
+    ):
         assert is_ipython_available() is False
 
 
@@ -181,6 +187,22 @@ def test_is_dash_available_false_when_module_missing():
         assert is_dash_available() is False
 
 
+def test_is_dash_available_never_imports_dash():
+    """An app that has not imported Dash cannot have a Dash app; Dash stays unimported."""
+    with patch.dict(sys.modules):
+        sys.modules.pop("dash", None)
+        assert is_dash_available() is False
+        assert "dash" not in sys.modules
+
+
+def test_is_dash_available_true_for_a_created_app():
+    """A Dash app that exists is detected."""
+    fake_dash = types.ModuleType("dash")
+    fake_dash.get_app = lambda: object()
+    with patch.dict(sys.modules, {"dash": fake_dash}):
+        assert is_dash_available() is True
+
+
 def test_is_streamlit_available_false_on_exception():
     """A find_spec failure must not escape."""
     import importlib.util
@@ -239,18 +261,33 @@ def test_get_target_context_unknown_when_no_env():
     """Test get_target_context returns CONTEXT_UNKNOWN when no env var and no context detected."""
     with patch.dict(os.environ, {}, clear=True):
         # Patch all detection functions to return False
-        with patch("canvasxpress.render.environment.is_ipython_available", return_value=False):
-            with patch("canvasxpress.render.environment.is_dash_available", return_value=False):
-                with patch("canvasxpress.render.environment.is_rstudio_active", return_value=False):
-                    with patch("canvasxpress.render.environment.is_shiny_available", return_value=False):
-                        with patch("canvasxpress.render.environment.is_streamlit_available", return_value=False):
+        with patch(
+            "canvasxpress.render.environment.is_ipython_available", return_value=False
+        ):
+            with patch(
+                "canvasxpress.render.environment.is_dash_available", return_value=False
+            ):
+                with patch(
+                    "canvasxpress.render.environment.is_rstudio_active",
+                    return_value=False,
+                ):
+                    with patch(
+                        "canvasxpress.render.environment.is_shiny_available",
+                        return_value=False,
+                    ):
+                        with patch(
+                            "canvasxpress.render.environment.is_streamlit_active",
+                            return_value=False,
+                        ):
                             assert get_target_context() == CONTEXT_UNKNOWN
 
 
 def test_get_target_context_respects_env_over_detection():
     """Test that env var takes precedence over detection."""
     with patch.dict(os.environ, {CANVASXPRESS_TARGET_CONTEXT: "browser"}):
-        with patch("canvasxpress.render.environment.is_ipython_available", return_value=True):
+        with patch(
+            "canvasxpress.render.environment.is_ipython_available", return_value=True
+        ):
             # Should return browser from env, not jupyter from detection
             assert get_target_context() == CONTEXT_BROWSER
 
@@ -258,12 +295,18 @@ def test_get_target_context_respects_env_over_detection():
 def _detectors(ipython=False, dash=False, rstudio=False, shiny=False, streamlit=False):
     """Patches every context detector with the given truth values."""
     return (
-        patch("canvasxpress.render.environment.is_ipython_available", return_value=ipython),
+        patch(
+            "canvasxpress.render.environment.is_ipython_available", return_value=ipython
+        ),
         patch("canvasxpress.render.environment.is_dash_available", return_value=dash),
-        patch("canvasxpress.render.environment.is_rstudio_active", return_value=rstudio),
+        patch(
+            "canvasxpress.render.environment.is_rstudio_active", return_value=rstudio
+        ),
         patch("canvasxpress.render.environment.is_shiny_available", return_value=shiny),
-        patch("canvasxpress.render.environment.is_streamlit_available",
-              return_value=streamlit),
+        patch(
+            "canvasxpress.render.environment.is_streamlit_active",
+            return_value=streamlit,
+        ),
     )
 
 
@@ -271,9 +314,7 @@ def _detect(**overrides):
     """Runs get_target_context with a clean environment and patched detectors."""
     import contextlib
 
-    flags = dict(
-        ipython=False, dash=False, rstudio=False, shiny=False, streamlit=False
-    )
+    flags = dict(ipython=False, dash=False, rstudio=False, shiny=False, streamlit=False)
     flags.update(overrides)
     patches = _detectors(**flags)
     stack = contextlib.ExitStack()
@@ -299,10 +340,13 @@ def test_get_target_context_detects_rstudio():
 
 
 def test_get_target_context_detects_shiny():
-    assert _detect(ipython=False, dash=False, rstudio=False, shiny=True) == CONTEXT_SHINY
+    assert (
+        _detect(ipython=False, dash=False, rstudio=False, shiny=True) == CONTEXT_SHINY
+    )
 
 
 def test_get_target_context_detects_streamlit():
-    assert _detect(
-        ipython=False, dash=False, rstudio=False, shiny=False, streamlit=True
-    ) == CONTEXT_STREAMLIT
+    assert (
+        _detect(ipython=False, dash=False, rstudio=False, shiny=False, streamlit=True)
+        == CONTEXT_STREAMLIT
+    )

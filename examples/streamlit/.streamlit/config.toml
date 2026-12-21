@@ -1,0 +1,18 @@
+# The app's theme. Streamlit reads this file because it sits next to app.py,
+# whichever directory you run `streamlit run` from.
+
+[client]
+# Hide the toolbar menu for a clean dashboard; use "auto" to get the developer
+# options (rerun, clear cache) back.
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#2166ac"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f5f7fa"
+textColor = "#1f2933"
+paddingTop = "1rem"
+
+[theme.sidebar]
+backgroundColor = "#f5f7fa"

@@ -51,7 +51,7 @@ canvasxpress/
 │   ├── streamlit.py         plot(): Custom Components v2 (or iframes on old releases)
 │   ├── dash.py              CXDashElement: the Dash component, defined in Python
 │   ├── shiny.py             Shiny tags/outputs + render objects for Shiny and RStudio viewers
-│   ├── nicegui.py           CXNiceGUIElement: a NiceGUI element (Python 3.11+ / NiceGUI 4, gated)
+│   ├── nicegui.py           CXNiceGUIElement: a NiceGUI element (NiceGUI 2.24+, the newest edition per Python; gated)
 │   ├── rstudio.py           CXHtml for RStudio
 │   ├── popup.py             CXBrowserPopup: saved page + local browser window
 │   ├── image.py             PNG export through Node.js
@@ -150,7 +150,7 @@ which is safe because such code runs at display time, not import time. Do not
 
 | Entry | What it does |
 |---|---|
-| `graph(cx, ...)` (`plot.py`) | Detects the context (installed framework extras, running app, or `CANVASXPRESS_TARGET_CONTEXT`) and dispatches to the matching renderer. The primary user API |
+| `graph(cx, ...)` (`plot.py`) | Detects the context at each call (a running framework app, or `CANVASXPRESS_TARGET_CONTEXT`) and dispatches to the matching renderer. The primary user API |
 | `cx_*` builders (`eval.py`) | Convenience builders (`cx_roc`, `cx_pr`, `cx_confusion`, `cx_calibration`, `cx_learning_curve`, `cx_importance`, `cx_shap`) that compute ROC/PR sweeps, AUC, average precision, calibration bins/ECE, confusion counts, and mean absolute SHAP in pure Python from a caller's DataFrame and return ready-to-render `CanvasXpress` objects; a WARNING is logged on the `canvasxpress-python` logger when built against a pinned engine edition older than 73.8.0 |
 | The renderers (`render/*.py`) | Explicit, per-platform rendering: `CXNoteBook`, Streamlit `plot()`, `CXDashElement`, Shiny outputs, `CXNiceGUIElement` / NiceGUI `plot()`, `CXHtml` (RStudio), `CXBrowserPopup`, image export |
 | `CanvasXpress._repr_mimebundle_` | The IPython display hook: a `CanvasXpress` object that is the result of a notebook cell (or passed to `display()`) renders on its own. It emits `text/plain` (= `repr()`), `text/html` (`CXHtmlDocument.fragment(LIBRARY_LOADER)` — canvas + escaped shared-loader script), and `application/javascript` (`CXHtmlDocument.loader_js()` — the same loader, which is exactly what `IPython.display.Javascript` emits). It is built from the shared layer per §3, so the hook and `CXNoteBook` cannot drift. Only IPython's display machinery invokes it; plain-Python platforms are never affected |
@@ -176,32 +176,56 @@ which is safe because such code runs at display time, not import time. Do not
 | Image | `image.py` | — | PNG through Node.js + the JS library (no HTML at all) |
 | JSON | `json.py` | — | `convert_to_reproducible_json`: the `{data, config, ...}` spec with no HTML/JS |
 
-`graph()` detects, in order: Jupyter, NiceGUI, Dash, RStudio, Shiny, Streamlit
-(`get_target_context()`). NiceGUI is detected only while a NiceGUI page is being
-built (`is_nicegui_active()`; NiceGUI is never imported for detection), and it
-must precede Streamlit, which is chosen whenever Streamlit is merely installed.
+`graph()` detects the context at every call (`get_target_context()`). A valid
+`CANVASXPRESS_TARGET_CONTEXT` wins; otherwise it checks, in order: Jupyter, NiceGUI, Dash, Shiny, Streamlit, RStudio. A framework is chosen only
+while one of its apps is running, never because it is installed or imported, and
+detection never imports a framework that the app has not imported itself:
 
-### 5.1 Platform gates (renderers that need a newer Python)
+| Framework | Running when |
+|---|---|
+| NiceGUI | a NiceGUI page or script is being built (`is_nicegui_active()`) |
+| Dash | `dash.get_app()` returns an app (`is_dash_available()`) |
+| Shiny | `shiny.session.get_current_session()` returns a session (`is_shiny_available()`; `SHINY_HOST` still works) |
+| Streamlit | `runtime.exists()` or a script-run context (`is_streamlit_active()`) |
 
-The package supports Python 3.8+, but a framework may need a newer Python
-(NiceGUI 4 needs 3.11+). Such a renderer is gated at two layers, and both are
-required:
+RStudio comes last, so an app running inside the IDE renders for its framework.
+When a call finds no context, `graph()` uses the context detected at import time
+(`CANVASXPRESS_TARGET_CONTEXT` included). If that is also unknown, it raises an
+error that `unknown_context_hint()` makes specific, for example when Dash is
+imported but no `Dash` app exists yet. `is_streamlit_available()` still means
+"installed"; nothing uses it for detection.
 
-1. **Install**: the framework extra carries an environment marker
-   (`nicegui>=4 ; python_full_version >= '3.11'`, also in `all`), so the extra
-   stays installable on older Pythons and the framework is simply left out.
-   Packaging cannot fail or warn for one extra, so this layer is silent.
-2. **Use**: the renderer module calls its gate
-   (`require_nicegui_support()` in `render/environment.py`) at import, before
-   importing the framework. On an unsupported Python or framework release it
+### 5.1 Platform gates and framework editions
+
+The package supports Python 3.8+, while frameworks drop older Pythons over time.
+NiceGUI is the example: 4.x needs Python 3.11+, 3.7-3.19 need 3.10, 3.0-3.6 need
+3.9, and 2.24 is the last line for 3.8. The NiceGUI renderer works unchanged on
+all of them (tested: 2.24.2 on 3.8, 3.0.0 and 3.6.0 on 3.9, 3.19.0 on 3.10, 4.2.0
+on 3.13), so every supported Python gets the newest framework edition it can run
+(`NICEGUI_EDITIONS` / `nicegui_edition()` in `render/environment.py`). Two layers
+carry this:
+
+1. **Install**: the framework extra has one requirement per Python range, each
+   flooring the framework at the edition that range should get
+   (`nicegui>=2.24 ; python_full_version < '3.9'`, `>=3.0` on 3.9, `>=3.7` on
+   3.10, `>=4` on 3.11+; also in `all`). The floors matter for uv's universal
+   lock, which would otherwise settle every Python on the oldest edition; pip
+   and `uv pip` pick the newest release whose `requires-python` admits the
+   running Python. A unit test keeps the extra and `NICEGUI_EDITIONS` in step.
+2. **Use**: the renderer module calls its gate (`require_nicegui_support()`) at
+   import, before importing the framework. Without the framework, or with a
+   release older than the renderer supports (`NICEGUI_MIN_VERSION`, 2.24), it
    logs at ERROR on the `canvasxpress-python` logger and raises
    `CXUnsupportedPlatformError` (a `RuntimeError`, so `except ImportError` does
-   not hide it), naming the found and required versions. `graph()` reaches the
-   same gate through the renderer import, so a detected context on an
-   unsupported platform fails loudly rather than drawing elsewhere.
+   not hide it), naming what was found and the edition the running Python
+   should get. `graph()` reaches the same gate through the renderer import, so a
+   detected context on an unsupported platform fails loudly rather than drawing
+   elsewhere.
 
-The renderer module itself stays Python 3.8 syntax (vermin checks it); only the
-framework it imports needs the newer Python.
+A renderer whose framework has no edition for some supported Python adds a
+Python check to its gate and an environment marker that leaves the framework out
+of the extra there. The renderer module itself stays Python 3.8 syntax (vermin
+checks it).
 
 ---
 
@@ -265,8 +289,9 @@ adapter: build the HTML/JS/CSS through `CXHtmlDocument` / `CXChartAssets` /
 in `pyproject.toml`, wire detection into `plot.py`, add a subskill under
 `canvasxpress/agent_skills/canvasxpress_charts/`, and add platform visual tests
 under `tests/functional/platform/<platform>/` (canon shared across platforms —
-see `tests/functional/platform/README.md`). If the framework needs a newer
-Python than 3.8, gate it at both layers (§5.1), as `render/nicegui.py` does.
+see `tests/functional/platform/README.md`). If newer framework releases
+drop older Pythons, floor the extra per Python range and gate the renderer
+(§5.1), as `render/nicegui.py` does.
 
 **Add a representation to the IPython display hook.** Extend
 `CanvasXpress._repr_mimebundle_`. The new representation must be produced by the

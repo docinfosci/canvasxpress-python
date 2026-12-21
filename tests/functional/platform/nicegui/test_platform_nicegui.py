@@ -2,17 +2,13 @@
 Captures the NiceGUI test apps in a headless browser and compares them with the
 approved images. See tests/functional/platform/README.md.
 
-NiceGUI 4 requires Python 3.11+, so these tests skip on older Pythons, where the
-nicegui extra does not install it.
+They run on every supported Python, with the newest NiceGUI it supports (2.24 on
+Python 3.8 up to 4.x on 3.11+), and skip where NiceGUI is not installed.
 """
 
-import sys
 from pathlib import Path
 
 import pytest
-
-if sys.version_info < (3, 11):
-    pytest.skip("NiceGUI 4 requires Python 3.11+", allow_module_level=True)
 
 pytest.importorskip("nicegui")
 
