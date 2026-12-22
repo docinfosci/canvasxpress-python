@@ -464,8 +464,12 @@ class TestCXImageRender:
         image_renderer = CXImage(cx_example)
         with patch("canvasxpress.render.image.shutil.which", return_value=None):
             with patch("canvasxpress.render.image.subprocess.run") as mock_run:
-                with pytest.warns(RuntimeWarning, match="Install Node.js"):
-                    results = image_renderer.render()
+                with patch("canvasxpress.render.image.CXJSON") as mock_json:
+                    with pytest.warns(RuntimeWarning, match="Install Node.js"):
+                        results = image_renderer.render()
 
         assert results == []
         mock_run.assert_not_called()
+        # The reproducible JSON detects the platform, which runs programs such
+        # as xdg-mime on Linux; none of it is needed without Node.js.
+        mock_json.assert_not_called()

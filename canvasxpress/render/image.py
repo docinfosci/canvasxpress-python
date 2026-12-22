@@ -390,6 +390,14 @@ class CXImage(CXRenderable):
                     "format must be one of PNG_IMAGE or SVG_IMAGE, or a list of each."
                 )
 
+        # Without Node.js there is nothing to do, so check first: the
+        # reproducible JSON below also detects the platform, which runs programs.
+        try:
+            _find_executable("node")
+        except CXImageExportUnavailable as error:
+            _warn_unavailable(error)
+            return []
+
         json_renderer = CXJSON(self.canvas)
         reproducible_jsons = json_renderer.render()
 

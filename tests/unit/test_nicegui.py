@@ -186,15 +186,12 @@ def test_gate_raises_and_logs_on_unsupported_platform(
 
 
 def test_nicegui_version_reports_installed_or_none():
-    version = environment._nicegui_version()
-    try:
-        import nicegui  # noqa: F401
-    except Exception:
-        installed = False
-    else:
-        installed = True
+    import importlib.util
 
-    assert (version is not None) == installed
+    # Found without importing it; see real_nicegui below.
+    installed = importlib.util.find_spec("nicegui") is not None
+
+    assert (environment._nicegui_version() is not None) == installed
 
 
 def test_nicegui_version_none_when_not_installed():
@@ -465,8 +462,21 @@ def test_plot(renderer):
 # -- The real NiceGUI ----------------------------------------------------------
 
 
-def test_renderer_registers_with_real_nicegui():
-    pytest.importorskip("nicegui")
+@pytest.fixture
+def real_nicegui():
+    """
+    Imports the real NiceGUI for one test and forgets it afterwards. NiceGUI 2.x,
+    the edition Python 3.8 gets, builds its auto-index page when imported, so
+    while it stays imported every later test would look like code building a
+    NiceGUI page, and graph() would render for NiceGUI.
+    """
+    yield pytest.importorskip("nicegui")
+    for name in list(sys.modules):
+        if name == "nicegui" or name.startswith("nicegui.") or name == RENDERER:
+            del sys.modules[name]
+
+
+def test_renderer_registers_with_real_nicegui(real_nicegui):
     from nicegui import dependencies
 
     from canvasxpress.render.nicegui import CXNiceGUIElement
