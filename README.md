@@ -16,6 +16,7 @@
 [![Dash](https://img.shields.io/badge/Dash-000?style=flat-square)](https://dash.plotly.com/)
 [![Shiny](https://img.shields.io/badge/Shiny-1A5FB4?style=flat-square)](https://shiny.posit.co/py/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square)](https://streamlit.io/)
+[![NiceGUI](https://img.shields.io/badge/NiceGUI-5898D4?style=flat-square)](https://nicegui.io/)
 [![Jupyter](https://img.shields.io/badge/Jupyter-F37626?style=flat-square)](https://jupyter.org/)
 [![Flask](https://img.shields.io/badge/Flask-000?style=flat-square)](https://flask.palletsprojects.com/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square)](https://fastapi.tiangolo.com/)
@@ -42,6 +43,7 @@
 | **Python Package Author & Maintainer** | [Dr. Todd C. Brett](https://www.linkedin.com/in/toddbrett/) |
 | **R Package Author & Maintainer** | [Dr. Constance M. Brett](https://www.linkedin.com/in/conniebprofile/) |
 | **Contributors** | Dr. Jennifer Walker · Eng. Mennahtullah Mabrouk · Eng. Mohamed Ali |
+| **AI Agents** | Made with ❤️ by People and a little help from Qwen and Claude. |
 
 ### Quick Start
 
@@ -58,11 +60,58 @@ chart = CanvasXpress(
 show_in_browser(chart)
 ```
 
-In Jupyter, Dash, Shiny, and Streamlit use `graph(chart)` from `canvasxpress.plot` instead; it renders the chart in
+In Jupyter, Dash, Shiny, Streamlit, and NiceGUI use `graph(chart)` from `canvasxpress.plot` instead; it renders the chart in
 the way each framework expects. In a notebook, a `CanvasXpress` object that is the last line of a cell renders on its
 own with the same HTML and JavaScript; use `graph(chart)` for multiple charts, `fill_to_width`, or a saved page.
 
-## What's New: Modernized Streamlit and Dash Support
+## What's New: NiceGUI, a New Examples Gallery, and Modernized Streamlit and Dash Support
+
+**NiceGUI** — [NiceGUI](https://nicegui.io/) is now a supported framework: `pip install "canvasxpress[nicegui]"`, then
+call `graph(chart)` inside a page function. It returns a `CXNiceGUIElement` placed in the page like any other NiceGUI
+element. Assign a new chart to its `canvas` property to redraw it in place. `fill_to_width` and `fill_to_height`
+work inside cards, columns and splitters. Current NiceGUI needs Python 3.11, so the `nicegui` extra installs the
+newest NiceGUI that each Python can run. Every supported Python gets a working, tested NiceGUI:
+
+| Python | NiceGUI edition installed |
+|---|---|
+| 3.8 | 2.24 (final 2.x release for Python 3.8) |
+| 3.9 | 3.6 |
+| 3.10 | 3.19 |
+| 3.11 and later | 4.x (current) |
+
+See the [NiceGUI guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/nicegui/README.md).
+
+**Examples gallery** — The [`examples`](https://github.com/docinfosci/canvasxpress-python/blob/main/examples) folder
+has one complete app per platform: NiceGUI, Streamlit, Dash, Shiny, Flask, FastAPI, Jupyter, RStudio and a plain
+script. Each
+recreates the same *A Warming World* dashboard from NASA's GISTEMP temperature record. Each one comes with an in-depth
+guide to building a CanvasXpress experience on that platform. See [Examples](#application-notebook-and-console-examples)
+below.
+
+**Python 3.15** — Python 3.15 is now fully supported, so the package officially supports Python 3.8 through 3.15.
+
+**Framework detection fixes** — `graph()` now uses a framework only while one of its apps is running, never just
+because the framework is installed or imported. It checks again at every call. Shiny for Python apps are now detected
+without `CANVASXPRESS_TARGET_CONTEXT`. A script that only imports Dash, Shiny or Streamlit no longer renders for that
+framework by mistake, and when `graph()` cannot identify the context its error message says why.
+
+**Charts in pages that change** — Charts built by the package now cope with pages that change after they load.
+Charts with the same `render_to` in two notebook cells each keep their own chart. A Shiny output named like its chart
+no longer breaks it. Charts in HTML swapped in by [htmx](https://htmx.org/) are no longer blanked or shrunk on the
+second swap. Every chart is also available to page JavaScript as the global `chart_<render_to>`, including in pages
+that load the library on demand. A chart keeps exactly its `render_to` ID unless another element already has it, in
+which case it is drawn under a unique ID and a warning is logged in the browser console.
+
+**Image export** — `convert_to_image()` now works on Windows. Its Node.js packages are installed once into a private
+working folder instead of the current directory. Without Node.js it warns and returns `None`, as documented, instead
+of raising an error. A custom library URL set with `set_js_library_url()` or `set_css_library_url()` is no longer
+overridden by `set_cdn_edition()`.
+
+**RStudio** — `graph()` in RStudio now reaches R through reticulate, which runs Python in RStudio, so the
+`rstudio` extra no longer installs rpy2, and it no longer needs Shiny either. Charts that fill the Viewer pane no
+longer flicker as scrollbars come and go. The [RStudio example](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/rstudio/README.md)
+comes with a setup script for Windows and for macOS and Linux. The script creates the Python environment with uv
+and writes an RStudio project that uses it, so you only have to open the project and run the script.
 
 > **Deprecation warning:** Support for `CXGraphType` and `CXGraphTypeOptions` ends **January 2027**.
 > Migrate chart type declarations to the `str` values recognized by the CanvasXpress JavaScript library,
@@ -77,13 +126,13 @@ Both integrations are drop-in: existing `graph()` calls work unchanged.
 directly in the app page instead of in iframes. Charts size to their content, share a single copy of the CanvasXpress
 library, and charts with the same data broadcast to each other. Older Streamlit releases, such as those available for
 Python 3.8, keep the iframe rendering with the same app code. `graph()` also accepts an optional Streamlit element
-`key`. See _A Streamlit Example_ below.
+`key`. See the [Streamlit guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/streamlit/README.md).
 
 **Plotly Dash** — The Dash component is now built into the package: `pip install "canvasxpress[dash]"` is all that is
 needed, with no separate component package or JavaScript build. `graph()` returns a `CXDashElement` backed by a
 CanvasXpress React wrapper that ships with the package and is served by Dash. It works with current Dash releases on
 Python 3.8 and later, `graph()` detects a running Dash app without needing `CANVASXPRESS_TARGET_CONTEXT`, and charts
-with the same data broadcast to each other. See _A Dash Example_ below.
+with the same data broadcast to each other. See the [Dash guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/dash/README.md).
 
 **Model-evaluation plot builders** — `canvasxpress.eval` adds seven DataFrame-first convenience builders,
 `cx_roc()`, `cx_pr()`, `cx_confusion()`, `cx_calibration()`, `cx_learning_curve()`, `cx_importance()`, and
@@ -124,7 +173,7 @@ The CanvasXpress Python package ships with built-in AI agent skills (`canvasxpre
 - **Export to images/JSON** — Convert charts to PNG, PDF, or reproducible JSON for sharing and archival
 - **Jupyter notebook creation** — Generate complete Jupyter notebooks with CanvasXpress charts using `canvasxpress_notebooks`
 - **Code validation** — Validate generated code for syntax correctness using `canvasxpress_validator`
-- **Framework-agnostic rendering** — Works in Jupyter, Dash, Shiny, Streamlit, Flask, and plain Python scripts
+- **Framework-agnostic rendering** — Works in Jupyter, Dash, Shiny, Streamlit, NiceGUI, Flask, FastAPI, and plain Python scripts
 
 </details>
 
@@ -168,7 +217,8 @@ Install the base package with `pip install canvasxpress` or `uv add canvasxpress
 | `dash` | `pip install "canvasxpress[dash]"` — Plotly Dash; the Dash component is built in, no JavaScript build needed |
 | `streamlit` | `pip install "canvasxpress[streamlit]"` — Streamlit; renders in the app page with `st.components.v2` |
 | `shiny` | `pip install "canvasxpress[shiny]"` — Shiny for Python |
-| `rstudio` | `pip install "canvasxpress[rstudio]"` — RStudio IDE Viewer (includes jupyter + shiny) |
+| `nicegui` | `pip install "canvasxpress[nicegui]"` — NiceGUI; installs the newest NiceGUI edition your Python supports (2.24 on 3.8 through 4.x on 3.11+) |
+| `rstudio` | `pip install "canvasxpress[rstudio]"` — RStudio IDE Viewer; installs nothing extra, as reticulate reaches R |
 | `all` | `pip install "canvasxpress[all]"` — all frameworks |
 
 ## Usage
@@ -304,14 +354,15 @@ graph(chart, fill_to_width=True, fill_to_height=True)  # Width and height follow
 | Streamlit (older, iframe) | Container width | Not supported (iframes have a fixed height) |
 | Dash | Parent element width | Parent element height, when set by the layout |
 | Shiny | Card or column width | Fillable card height, with `output_canvasxpress(id, fill=True)` |
+| NiceGUI | Card, column or page width | Height of a container with a set height, such as `ui.card().style("height: 60vh")` |
 
 This is behaviour of the canvasxpress Python package, not of the CanvasXpress JavaScript library, and is separate
 from the CanvasXpress `resizable` configuration, which lets a user resize a chart by dragging it. Leave both options
 off for a chart that must keep its size, such as one drawn wider than its container to be scrolled. The renderers
 accept them directly too: `CXNoteBook(...).render(fill_to_width=True)`, `CXHtml(...).render(...)`,
 `CXBrowserPopup(...).render(...)`, `CXShinyWidget(chart, fill_to_width=True)`,
-`CXElementFactory.render(chart, fill_to_width=True)`, `canvasxpress.render.streamlit.plot(chart, fill_to_width=True)`
-and `CXHtmlDocument(..., fill_to_width=True)`, each with `fill_to_height` alongside.
+`CXElementFactory.render(chart, fill_to_width=True)`, `canvasxpress.render.streamlit.plot(chart, fill_to_width=True)`,
+`CXNiceGUIElement(chart, fill_to_width=True)` and `CXHtmlDocument(..., fill_to_width=True)`, each with `fill_to_height` alongside.
 
 `graph()` does a good job of determining the runtime context to choose how the chart should be rendered, but in the case
 installed packages or runtime configurations confuse the function an environment variable can be set to override
@@ -323,6 +374,7 @@ this situation (and don't forget to pip install the necessary package support):
 - jupyter
 - dash
 - streamlit
+- nicegui
 - browser
 
 For example:
@@ -402,6 +454,10 @@ from canvasxpress.canvas import CanvasXpress
 CanvasXpress.set_js_library_url("http://localhost:8080/js")
 CanvasXpress.set_css_library_url("http://localhost:8080/css")
 ```
+
+A custom URL is used as given, even when an edition has been set with `set_cdn_edition()`: the edition only selects
+a version of the default CDN library and stylesheet. Set a URL back to `None` to return to the default (and to the
+edition, if one is set).
 
 ### Customizing Charts
 
@@ -813,567 +869,260 @@ charts available in contexts such as Dash and Shiny.
 
 ## Application, NoteBook, and Console Examples
 
-### Rendering Charts in the RStudio IDE Viewer Pane
+The [`examples`](https://github.com/docinfosci/canvasxpress-python/blob/main/examples) folder holds a complete,
+runnable app for each platform. Every app builds the same dashboard, *A Warming World*, from
+[NASA's GISTEMP](https://data.giss.nasa.gov/gistemp/) surface temperature record. It has a region menu, three summary
+tiles, a row of *warming stripes* (one stripe per year since 1880) and a bar chart of each year's difference from the
+1951-1980 average. Both charts fill their card's width. Because every app builds the same thing, you can compare
+the platforms side by side. Each platform folder has an in-depth guide that walks through the app step by step: data,
+charts, layout, interactivity, deployment and troubleshooting.
 
-The RStudio IDE's Viewer panel is now supported for rendering interactive charts in the Viewer!  When the `graph()`
-function is called it detects that RStudio is running and renders the chart in the Viewer instead of a document, such as
-for Quarto code chunks. However, if the document is a Quarto or RMD file and the appropriate HTML (etc.)
-generation is performed then the CanvasXpress charts will be embedded in the generated output file as normal.
+The web frameworks all produce the same page:
 
-### A Basic Python Script / Console Example
+<img src="https://raw.githubusercontent.com/docinfosci/canvasxpress-python/main/examples/nicegui/screenshot.png" alt="The A Warming World dashboard: a region menu, three summary tiles, warming stripes and an anomaly bar chart" width="800">
 
-Charts can be defined in scripts or a console session and then displayed using the default browser, assuming that a
-graphical browser with Javascript support is available on the host system. To do so use the `show_in_browser()`
-function instead of `graph()`.
-
-<details>
-<summary>Click to read more</summary>
+The snippets below show the least code each platform needs to put a chart on the page. They share this small chart,
+saved as `charts.py`:
 
 ```python
 from canvasxpress.canvas import CanvasXpress
-from canvasxpress.plot import show_in_browser
 
-if __name__ == "__main__":
-    # Define a CX bar chart with some basic data
-    chart: CanvasXpress = CanvasXpress(
-        data={
-            "y": {
-                "vars": ["Gene1"],
-                "smps": ["Smp1", "Smp2", "Smp3"],
-                "data": [[10, 35, 88]]
-            }
-        },
-        config={
-            "graphType": "Bar"
-        }
+
+def bar_chart(render_to: str = "bars") -> CanvasXpress:
+    return CanvasXpress(
+        render_to=render_to,
+        data={"y": {"vars": ["Gene1"], "smps": ["Smp1", "Smp2", "Smp3"], "data": [[10, 35, 88]]}},
+        config={"graphType": "Bar", "title": "A first chart"},
+        width=600,
+        height=400,
     )
-
-    # Display the chart in its own Web page
-    show_in_browser(chart)
 ```
 
-Upon running the example the following chart will be displayed on systems such as MacOS X, Windows, and Linux with
-graphical systems:
+<details>
+<summary><b>NiceGUI</b>: <code>pip install "canvasxpress[nicegui]"</code></summary>
 
-<img src="https://raw.githubusercontent.com/docinfosci/canvasxpress-python/main/readme/examples/flask_bar_chart_basic.png" align="center" width="600"></a>
+Call `graph()` inside a page function. It returns a NiceGUI element; to redraw it, assign a new chart to its
+`canvas` property.
+
+```python
+from nicegui import ui
+
+from canvasxpress.plot import graph
+from charts import bar_chart
+
+
+@ui.page("/")
+def index():
+    with ui.card().classes("w-full"):
+        graph(bar_chart(), fill_to_width=True)
+
+
+ui.run()
+```
+
+Run with `python app.py` and open <http://localhost:8080>. Read the
+[NiceGUI guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/nicegui/README.md).
+
 </details>
 
-### A Shiny for Python Example
-
-[Shiny for Python](https://shiny.posit.co/py/) is a new dashboard framework inspired by the highly successful Shiny for
-R framework produced by Posit (formerly RStudio). This example shows how to create a basic Shiny for Python application
-using a CanvasXpress Shiny element.
-
 <details>
-<summary>Click to read more</summary>
+<summary><b>Streamlit</b>: <code>pip install "canvasxpress[streamlit]"</code></summary>
 
-A basic Shiny for Python app provides a means by which:
-
-1. A local development server can be started
-1. A function can respond to input or draw an initial UI
-
-First install Shiny for Python and CanvasXpress for Python:
-
-```terminal
-pip install shiny
-pip install canvasxpress[shiny]
-```
-
-Then create a demo file, such as `app.py`, and insert:
+`graph()` draws the chart where it is called in the script. Give it a `key` when the script reruns with different data.
 
 ```python
-from random import random
+import streamlit as st
 
-from shiny import App, ui, render, reactive
-
-from canvasxpress.canvas import CanvasXpress
-from canvasxpress.render.shiny import output_canvasxpress
 from canvasxpress.plot import graph
+from charts import bar_chart
 
-app_ui = ui.page_fluid(
-    ui.row(
-        ui.input_slider(
-            "points_desired",
-            "Points",
-            min=0,
-            max=100,
-            value=0,
-        ),
-    ),
-    ui.row(
-        output_canvasxpress("chart_view"),
-    )
-)
+st.title("A first chart")
+graph(bar_chart(), fill_to_width=True, key="bars")
+```
+
+Run with `streamlit run app.py`. Read the
+[Streamlit guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/streamlit/README.md).
+
+</details>
+
+<details>
+<summary><b>Plotly Dash</b>: <code>pip install "canvasxpress[dash]"</code></summary>
+
+Create the `Dash` app first. After that, `graph()` returns a Dash component that can go anywhere in a layout or be
+returned from a callback.
+
+```python
+from dash import Dash, html
+
+from canvasxpress.plot import graph
+from charts import bar_chart
+
+app = Dash(__name__)
+app.layout = html.Div([html.H1("A first chart"), graph(bar_chart(), fill_to_width=True)])
+
+if __name__ == "__main__":
+    app.run()
+```
+
+Run with `python app.py` and open <http://127.0.0.1:8050>. Read the
+[Dash guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/dash/README.md).
+
+</details>
+
+<details>
+<summary><b>Shiny for Python</b>: <code>pip install "canvasxpress[shiny]"</code></summary>
+
+Place an `output_canvasxpress()` in the UI and return `graph(chart)` from a `@render.ui` function with the same name.
+Give the output an ID that differs from the chart's `render_to`: both become element IDs on the page, and a chart
+whose ID is taken is drawn under a unique one.
+
+```python
+from shiny import App, render, ui
+
+from canvasxpress.plot import graph
+from canvasxpress.render.shiny import output_canvasxpress
+from charts import bar_chart
+
+app_ui = ui.page_fluid(ui.h1("A first chart"), output_canvasxpress("bars_view"))
 
 
 def server(input, output, session):
     @render.ui
-    @reactive.event(input.points_desired)
-    def chart_view():
-        return graph(
-            CanvasXpress(
-                data={
-                    "y": {
-                        "data": [
-                            [random() % 100 for i in range(input.points_desired())]
-                        ],
-                        "vars": ["A"],
-                    }
-                },
-                config={
-                    "background": "rgb(255,255,255)",
-                    "colorScheme": "CanvasXpress",
-                    "graphOrientation": "vertical",
-                    "graphType": "Area",
-                    "objectBorderColor": False,
-                    "plotBox": False,
-                    "plotBoxColor": "rgb(204,204,204)",
-                    "showLegend": False,
-                    "showLegendBorder": True,
-                    "smpLabelRotate": 90,
-                    "smpTitle": "time",
-                    "xAxis": ["A"],
-                    "xAxisTickRightShow": False,
-                    "yAxisTickTopShow": False
-                },
-                width=500,
-                height=500
-            )
-        )
+    def bars_view():
+        return graph(bar_chart(), fill_to_width=True)
 
 
 app = App(app_ui, server)
 ```
 
-#### Run the App and View the Page
+Run with `shiny run app.py`. Read the
+[Shiny guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/shiny/README.md).
 
-On the command line, execute:
-
-```terminal
-shiny run --reload --launch-browser app.py
-```
-
-And output similar to the following will be provided:
-
-```terminal
-Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
-```
-
-Browsing to `http://localhost:8000/` will result in a page with a CanvasXpress chart, which is being hosted by the Shiny
-for Python framework:
-
-<img src="https://raw.githubusercontent.com/docinfosci/canvasxpress-python/main/readme/examples/shiny_chart_example.png" align="center" width="600"></a>
-
-Congratulations!  You have created a Shiny for Python CanvasXpress app!
 </details>
 
-### A Streamlit Example
-
-[Streamlit](https://streamlit.io) is a popular dashboard framework that is simplified compared to Dash and Shiny, but
-just as powerful in terms of reactivity and extensions. This example shows how to create a basic Streamlit application
-using a CanvasXpress Streamlit element.
-
 <details>
-<summary>Click to read more</summary>
+<summary><b>Flask</b>: <code>pip install canvasxpress flask</code></summary>
 
-A basic Streamlit app provides a means by which:
-
-1. A local development server can be started
-1. A function can respond to a URL
-
-First install Streamlit and CanvasXpress for Python:
-
-```terminal
-pip install streamlit
-pip install canvasxpress[streamlit]
-```
-
-Then create a demo file, such as `app.py`, and insert:
+Put the CanvasXpress library tags in the page's `<head>` once, then place each chart's HTML fragment (its canvas
+and the script that draws it) wherever the chart belongs.
 
 ```python
-import random
+from flask import Flask, render_template_string
 
-import streamlit as st
+from canvasxpress.render.context import CXHtmlDocument, CXLibraryAssets
+from charts import bar_chart
 
-from canvasxpress.canvas import CanvasXpress
-from canvasxpress.plot import graph
+PAGE = """<!DOCTYPE html>
+<html><head>{{ library | safe }}</head>
+<body><h1>A first chart</h1>{{ chart | safe }}</body></html>"""
 
-# A basic bar chart.  It's anonymous, so no render_to.  Data is added during the draw phase.
-bar_chart = CanvasXpress(
-    config={
-        "graphOrientation": "vertical",
-        "plotBox": True,
-        "showLegend": False,
-        "smpLabelRotate": 90,
-        "smpTitle": "Samples",
-        "theme": "CanvasXpress",
-        "title": "Bar Graph Title",
-        "xAxis": ["V1"],
-        "xAxisTitle": "Value",
-        "graphType": "Bar"
-    },
-    width=500,
-    height=500
-)
+app = Flask(__name__)
 
-# Write the UI to the browser
-# This code will be re-executed with each click of the button
 
-# Name the theme
-st.title('CanvasXpress in Streamlit!')
+@app.route("/")
+def index():
+    return render_template_string(
+        PAGE,
+        library=CXLibraryAssets.current().tags(),
+        chart=CXHtmlDocument(bar_chart(), fill_to_width=True).fragment(),
+    )
 
-# Some columns to organize the button and chart
-column1, column2 = st.columns([1, 3])
-
-# A column with our data generator button
-with column1:
-    # This has no associated action, so by default it triggers a redraw of the UI.
-    st.button("Generate New Data")
-
-# Another column with the chart displayed
-# With each redraw generate new random values
-bar_chart.data = {
-    "y": {
-        "vars": ["V1"],
-        "smps": ["S1", "S2", "S3"],
-        "data": [
-            [
-                random.randint(100, 10000),
-                random.randint(100, 10000),
-                random.randint(100, 10000),
-            ]
-        ]
-    }
-}
-with column2:
-    # This plots the CanvasXpress chart into the UI.
-    graph(bar_chart)
-```
-
-#### How Charts Are Rendered
-
-With Streamlit releases that provide Custom Components v2 (`st.components.v2`), `graph()` renders each chart
-directly in the app page rather than in an iframe. Charts size to their content and share a single copy of the
-CanvasXpress library, and because they are visible to each other in the page, charts with the same data broadcast to
-each other. Older Streamlit releases, such as those available for Python 3.8, continue to render each chart in its own
-iframe, which isolates charts from each other. No code changes are needed for either.
-
-Because charts share the page, their `render_to` IDs share it too. If two charts use the same ID, one of them is
-rendered under a suffixed ID (for example, `my_chart_1`) so that both display, but JavaScript that looks up `my_chart`
-reaches only one of them. Give charts distinct `render_to` values when they will be accessed by ID.
-
-`graph()` also accepts an optional Streamlit element `key`, such as `graph(bar_chart, key="sales_chart")`. It is not
-required, even when the same chart is rendered more than once, but keeps a chart's identity stable as its data changes.
-
-#### Run the App and View the Page
-
-On the command line, execute:
-
-```terminal
-streamlit run app.py
-```
-
-And output similar to the following will be provided:
-
-```terminal
-Running on http://localhost:8501/ (Press CTRL+C to quit)
-```
-
-Browsing to `http://localhost:8501/` will result in a page with a CanvasXpress chart, which is being hosted by the
-Streamlit framework:
-
-<img src="https://raw.githubusercontent.com/docinfosci/canvasxpress-python/main/readme/examples/streamlit_chart_basic.png" align="center" width="600"></a>
-
-Congratulations!  You have created a Streamlit CanvasXpress app!
-</details>
-
-### A Dash Example
-
-[Plotly Dash](https://dash.plotly.com/) is a popular dashboard framework similar to Shiny for Python or R. Dash
-applications are Web pages with widgets and elements facilitating the interactive presentation of information. This
-example shows how to create a basic Dash application using a CanvasXpress Dash element.
-
-<details>
-<summary>Click to read more</summary>
-
-#### Create a Basic Dash App
-
-A basic Dash app provides a means by which:
-
-1. A local development server can be started
-1. A function can respond to a URL
-
-First install Dash and CanvasXpress for Python:
-
-```terminal
-pip install dash
-pip install canvasxpress[dash]
-```
-
-Then create a demo file, such as `app.py`, and insert:
-
-```python
-from random import random
-
-from dash import Dash, html
-
-from canvasxpress.canvas import CanvasXpress
-from canvasxpress.plot import graph
-
-g_app = Dash(__name__)
-
-colors = {
-    "background": "#111111",
-    "text": "rgb(127,219,255)",
-}
-
-# Application
-g_app.layout = html.Div(
-    style={"backgroundColor": colors["background"]},
-    children=[
-        html.H1(
-            children="Hello Dash",
-            style={"textAlign": "center", "color": colors["text"]},
-        ),
-        html.H2(
-            children=(
-                "An Example of CanvasXpress Chart in Plotly Dash"
-            ),
-            style={"textAlign": "center", "color": colors["text"]},
-        ),
-        html.Div(
-            id="chart-container",
-            children=[
-                html.Div(
-                    id="cx-container",
-                    style={"textAlign": "center"},
-                    children=graph(
-                        CanvasXpress(
-                            data={
-                                "y": {
-                                    "data": [
-                                        [random() % 100 for i in range(5)]
-                                    ],
-                                    "vars": ["A"],
-                                }
-                            },
-                            config={
-                                "background": "rgb(255,255,255)",
-                                "colorScheme": "CanvasXpress",
-                                "graphOrientation": "vertical",
-                                "graphType": "Area",
-                                "objectBorderColor": False,
-                                "plotBox": False,
-                                "plotBoxColor": "rgb(204,204,204)",
-                                "showLegend": False,
-                                "showLegendBorder": True,
-                                "smpLabelRotate": 90,
-                                "smpTitle": "time",
-                                "xAxis": ["A"],
-                                "xAxisTickRightShow": False,
-                                "yAxisTickTopShow": False
-                            },
-                            width=500,
-                            height=500
-                        )
-                    ),
-                ),
-            ],
-        ),
-    ],
-)
 
 if __name__ == "__main__":
-    g_app.run(debug=True)
+    app.run()
 ```
 
-#### How Charts Are Rendered
+Run with `python app.py` and open <http://127.0.0.1:5000>. Read the
+[Flask guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/flask/README.md).
 
-`graph()` returns a `CXDashElement` Dash component, so it can be placed directly in a layout or returned from a
-callback like any other component. It is not a Plotly figure, so don't wrap it in `dcc.Graph`. The component's
-JavaScript, a CanvasXpress React wrapper, ships inside the canvasxpress package and Dash serves it automatically; no
-separate package or JavaScript build is needed. The CanvasXpress library itself is loaded from
-`CanvasXpress.js_library_url()`. Charts share the page's DOM, so charts with the same data broadcast to each other.
-
-The component can also be created without `graph()`'s context detection:
-
-```python
-from canvasxpress.render.dash import CXElementFactory
-
-chart_component = CXElementFactory.render(chart)
-```
-
-#### Run the App and View the Page
-
-On the command line, execute:
-
-```terminal
-python3 app.py
-```
-
-And output similar to the following will be provided:
-
-```terminal
-Running on http://127.0.0.1:8050/ (Press CTRL+C to quit)
-```
-
-Browsing to `http://127.0.0.1:8050/` will result in a page with a CanvasXpress chart, which is being hosted by the Dash
-framework:
-
-<img src="https://raw.githubusercontent.com/docinfosci/canvasxpress-python/main/readme/examples/dash_chart_basic.png" align="center" width="600"></a>
-
-Congratulations!  You have created a Plotly Dash CanvasXpress app!
 </details>
 
-### A Flask Example
+<details>
+<summary><b>FastAPI</b>: <code>pip install canvasxpress fastapi uvicorn</code></summary>
 
-[Flask](https://palletsprojects.com/p/flask/) is a popular lean Web development framework for Python based applications.
-Flask applications can serve Web pages, RESTful APIs, and similar backend service concepts. This example shows how to
-create a basic Flask application that provides a basic Web page with a CanvasXpress chart composed using Python in the
-backend.
+The same fragments work in any HTML response.
 
-The concepts in this example equally apply to other frameworks that can serve Web pages, such as Django and Tornado.
+```python
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
+
+from canvasxpress.render.context import CXHtmlDocument, CXLibraryAssets
+from charts import bar_chart
+
+app = FastAPI()
+
+
+@app.get("/", response_class=HTMLResponse)
+def index() -> str:
+    library = CXLibraryAssets.current().tags()
+    chart = CXHtmlDocument(bar_chart(), fill_to_width=True).fragment()
+    return f"<!DOCTYPE html><html><head>{library}</head><body><h1>A first chart</h1>{chart}</body></html>"
+```
+
+Run with `uvicorn app:app` and open <http://127.0.0.1:8000>. Read the
+[FastAPI guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/fastapi/README.md).
+
+</details>
 
 <details>
-<summary>Click to read more</summary>
+<summary><b>Jupyter</b>: <code>pip install "canvasxpress[jupyter]"</code></summary>
 
-#### Create a Basic Flask App
+A notebook shows the charts inline, one cell at a time, so it looks different from the web apps. The example notebook
+tells the story one cell at a time and ends with the two hemispheres side by side:
 
-A basic Flask app provides a means by which:
+<img src="https://raw.githubusercontent.com/docinfosci/canvasxpress-python/main/examples/jupyter/screenshot.png" alt="The A Warming World notebook in JupyterLab, with warming stripes and an anomaly bar chart in cell outputs" width="800">
 
-1. A local development server can be started
-1. A function can respond to a URL
-
-First install Flask and CanvasXpress for Python:
-
-```terminal
-pip install -U Flask canvasxpress
-```
-
-Then create a demo file, such as `app.py`, and insert:
+A `CanvasXpress` object that is the last expression of a cell renders on its own. Use `graph()` for options such as
+`fill_to_width`, or to show several charts from one cell:
 
 ```python
-# save this as app.py
-from flask import Flask
+from canvasxpress.plot import graph
+from charts import bar_chart
 
-app = Flask(__name__)
-
-
-@app.route('/')
-def canvasxpress_example():
-    return "Hello!"
+graph(bar_chart(), fill_to_width=True)
 ```
 
-On the command line, execute:
+Open `warming.ipynb` in JupyterLab, VS Code or PyCharm. Read the
+[Jupyter guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/jupyter/README.md).
 
-```terminal
-flask run
-```
+</details>
 
-And output similar to the following will be provided:
+<details>
+<summary><b>A Python script or console</b>: <code>pip install canvasxpress</code></summary>
 
-```terminal
-Running on http://127.0.0.1:5000/ (Press CTRL+C to quit)
-```
-
-Browsing to `http://127.0.0.1:5000/` will result in a page with the text
-*Hello!*.
-
-#### Add a Chart
-
-CanvasXpress for Python can be used to define a chart with various attributes and then generate the necessary HTML and
-Javascript for proper display in the browser.
-
-Add a `templates` directory to the same location as the `app.py` file, and inside add a file
-called `canvasxpress_example.html`. Inside the file add:
-
-```html
-
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>Flask CanvasXpress Example</title>
-
-    <!-- 2. Include the CanvasXpress library -->
-    <link
-            href='https://www.canvasxpress.org/dist/canvasXpress.css'
-            rel='stylesheet'
-            type='text/css'
-    />
-    <script
-            src='https://www.canvasxpress.org/dist/canvasXpress.min.js'
-            type='text/javascript'>
-    </script>
-
-    <!-- 3. Include script to initialize object -->
-    <script type="text/javascript">
-        onReady(function () {
-            {
-                {
-                    canvas_source | safe
-                }
-            }
-        })
-    </script>
-
-</head>
-<body>
-
-<!-- 1. DOM element where the visualization will be displayed -->
-{{canvas_element|safe}}
-
-</body>
-</html>
-```
-
-The HTML file, which uses [Jinja syntax](https://palletsprojects.com/p/jinja/) achieves three things:
-
-1. Provides a location for a `<div>` element that marks where the chart will be placed.
-1. References the CanvasXpress CSS and JS files needed to illustrate and operate the charts.
-1. Provides a location for the Javascript that will replace the chart `<div>` with a working element on page load.
-
-Going back to our Flask app, we can add a basic chart definition with some data to our example function:
+With no framework, `show_in_browser()` writes a page and opens it in the default browser. `CXBrowserPopup` and
+`CXHtmlDocument` arrange several charts on one page.
 
 ```python
-from flask import Flask, render_template
-from canvasxpress.canvas import CanvasXpress
+from canvasxpress.plot import show_in_browser
+from charts import bar_chart
 
-app = Flask(__name__)
-
-
-@app.route('/')
-def canvasxpress_example():
-    # Define a CX bar chart with some basic data
-    chart: CanvasXpress = CanvasXpress(
-        data={
-            "y": {
-                "vars": ["Gene1"],
-                "smps": ["Smp1", "Smp2", "Smp3"],
-                "data": [[10, 35, 88]]
-            }
-        },
-        config={
-            "graphType": "Bar"
-        }
-    )
-
-    # Get the HTML parts for use in our Web page:
-    html_parts: dict = chart.render_to_html_parts()
-
-    # Return a Web page based on canvasxpress_example.html and our HTML parts
-    return render_template(
-        "canvasxpress_example.html",
-        canvas_element=html_parts["cx_canvas"],
-        canvas_source=html_parts["cx_js"]
-    )
+show_in_browser(bar_chart())
 ```
 
-#### Run the App and View the Page
+Run with `python app.py`. Read the
+[script guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/script/README.md).
 
-Rerun the flask app on the command line and browse to the indicated IP and URL. A page similar to the following will be
-displayed:
+</details>
 
-<img src="https://raw.githubusercontent.com/docinfosci/canvasxpress-python/main/readme/examples/flask_bar_chart_basic.png" align="center" width="600"></a>
+<details>
+<summary><b>The RStudio IDE Viewer pane</b>: <code>pip install "canvasxpress[rstudio]"</code></summary>
 
-Congratulations!  You have created a Flask CanvasXpress app!
+When Python runs inside RStudio, through reticulate, `graph()` detects the IDE and shows the chart in the Viewer pane,
+one page per call. Shiny for Python apps run from RStudio's **Run App** button render as Shiny outputs.
+
+<img src="https://raw.githubusercontent.com/docinfosci/canvasxpress-python/main/examples/rstudio/screenshot.png" alt="The anomaly bar chart filling RStudio's Viewer pane" width="600">
+
+```python
+from canvasxpress.plot import graph
+from charts import bar_chart
+
+graph(bar_chart(), fill_to_width=True, fill_to_height=True)  # fills the Viewer pane
+```
+
+Run `examples/rstudio/setup.bat` (Windows) or `sh examples/rstudio/setup.sh` (macOS, Linux), which creates the
+Python environment with uv and writes an RStudio project for it, then open `examples/rstudio/warming.Rproj` in
+RStudio and **Source** `warming.py`. Read the
+[RStudio guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/rstudio/README.md).
+
 </details>

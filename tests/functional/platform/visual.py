@@ -33,8 +33,8 @@ from typing import Dict, List, Sequence
 import numpy
 import pytest
 
-# scikit-image is imported where it is used, so that importing this module, as
-# the fixtures do, works where it is not installed and the tests skip instead.
+# Pillow is imported where it is used, so that importing this module, as the
+# fixtures do, works where it is not installed and the tests skip instead.
 
 PLATFORM_DIR = Path(__file__).parent
 
@@ -194,20 +194,34 @@ def compare_layouts(canon: Layout, capture: Layout) -> List[str]:
 
 
 def _read_rgb(path: Path) -> numpy.ndarray:
-    from skimage import img_as_float
-    from skimage.io import imread
+    """
+    Returns:
+        The image's red, green and blue as float64 from 0 to 1. Grey images are
+        spread over the three channels and any alpha channel is dropped.
+    """
+    from PIL import Image
 
-    image = imread(str(path))
-    if image.ndim == 2:
-        image = numpy.stack([image] * 3, axis=-1)
-    return img_as_float(image[..., :3])
+    with Image.open(str(path)) as image:
+        pixels = numpy.asarray(image.convert("RGB"))
+    return numpy.multiply(pixels, 1.0 / 255, dtype=numpy.float64)
+
+
+def _cell_means(values: numpy.ndarray) -> numpy.ndarray:
+    """
+    Returns:
+        The mean of each CELL_PX square of a 2-D array. Edge cells that the array
+        does not fill are padded with zeros, which count towards their mean.
+    """
+    height, width = values.shape
+    padded = numpy.pad(values, ((0, -height % CELL_PX), (0, -width % CELL_PX)))
+    rows, columns = padded.shape[0] // CELL_PX, padded.shape[1] // CELL_PX
+    cells = padded.reshape(rows, CELL_PX, columns, CELL_PX).transpose(0, 2, 1, 3)
+    return cells.mean(axis=(2, 3))
 
 
 def _inked_cells(image: numpy.ndarray) -> numpy.ndarray:
-    from skimage.transform import downscale_local_mean
-
     luminance = image @ numpy.array([0.299, 0.587, 0.114])
-    return downscale_local_mean(1.0 - luminance, (CELL_PX, CELL_PX)) > INK_MIN
+    return _cell_means(1.0 - luminance) > INK_MIN
 
 
 def compare_images(canon: Path, capture: Path, diff: Path) -> List[str]:
@@ -224,8 +238,7 @@ def compare_images(canon: Path, capture: Path, diff: Path) -> List[str]:
     Returns:
         A description of the mismatch, or nothing when the capture matches.
     """
-    from skimage import img_as_ubyte
-    from skimage.io import imsave
+    from PIL import Image
 
     expected = _read_rgb(canon)
     actual = _read_rgb(capture)
@@ -250,7 +263,8 @@ def compare_images(canon: Path, capture: Path, diff: Path) -> List[str]:
     marked[full_size(expected_ink & ~actual_ink)] *= [1.0, 0.55, 0.55]
     marked[full_size(actual_ink & ~expected_ink)] *= [0.55, 0.55, 1.0]
     diff.parent.mkdir(parents=True, exist_ok=True)
-    imsave(str(diff), img_as_ubyte(marked), check_contrast=False)
+    pixels = numpy.clip(numpy.rint(marked * 255.0), 0, 255).astype(numpy.uint8)
+    Image.fromarray(pixels).save(str(diff))
 
     return [f"drawn-on overlap {overlap:.3f} is below {OVERLAP_MIN}; see {diff}"]
 
@@ -263,7 +277,7 @@ def assert_matches_canon(
     the case's canon.
 
     Skips when there is no canon yet, keeping the capture for review, or when
-    scikit-image is not installed.
+    Pillow is not installed.
 
     Args:
         page: The Playwright page, already showing the rendered charts.
@@ -271,7 +285,7 @@ def assert_matches_canon(
         case: The name of the case within the framework.
         chart_ids: The element IDs of the charts on the page.
     """
-    pytest.importorskip("skimage")
+    pytest.importorskip("PIL")
 
     capture = capture_path(framework, case)
     capture.parent.mkdir(parents=True, exist_ok=True)

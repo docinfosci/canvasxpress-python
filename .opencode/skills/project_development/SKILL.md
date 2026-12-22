@@ -17,9 +17,8 @@ reference. For running tests, use the `project_testing` skill.
 - `uv.lock` is **committed** and is the source of truth for local
   resolutions. Keep it in step with `pyproject.toml` — commit both together.
 - After `git pull` or any dependency change, sync the environment:
-  - `uv sync --extra all --extra dev` (R available), or
-  - `uv sync --extra dash --extra jupyter --extra streamlit --extra shiny --extra dev`
-    (no R — skips rpy2).
+  - `uv sync --extra all --extra dev` (no extra needs R; R is only for the
+    RStudio example).
 - Prefer `uv run <command>` over activating the venv; it uses the synced
   `.venv` without shell state.
 - `canvasxpress/version.txt` (generated, git-ignored) must exist before
@@ -70,7 +69,7 @@ then refresh the full development environment:
 
 ```terminal
 uv add --optional dev "<package>"      # e.g. a dev tool
-uv sync --extra all --extra dev        # refresh .venv (or the no-R variant)
+uv sync --extra all --extra dev        # refresh .venv
 ```
 
 - Never only `pip install` / `uv pip install` into the environment.

@@ -51,8 +51,8 @@ def init(c, dev=False, list=False):
     # Dependencies are installed before this task runs:
     # local: `uv sync --extra all --extra dev` (uv-managed .venv);
     # CI: `uv venv ./venv` + `uv pip install ".[all]"` / `".[dev]"`.
-
-    c.run("npm install canvasxpress")
+    # Nothing is installed with npm here: image export installs its Node.js
+    # packages on first use, into the per-user temp folder (render/image.py).
 
     if list:
         c.run("uv pip list")

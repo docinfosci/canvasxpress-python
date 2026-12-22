@@ -1,5 +1,7 @@
 # Include generated version.txt even though it's gitignored
 global-include canvasxpress/version.txt
+# Include the generated long description, so the sdist can build the wheel
+include README.pypi.md
 
 # Exclude build artifacts and environments
 global-exclude venv/**

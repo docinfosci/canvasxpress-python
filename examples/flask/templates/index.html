@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A Warming World</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {# The CanvasXpress stylesheet and library, loaded once for every chart. #}
+  {{ library | safe }}
+</head>
+<body>
+  <header class="header">
+    <h1>A Warming World</h1>
+    <span>NASA's global temperature record, 1880 to today</span>
+  </header>
+  {# A thin band of the palette under the header. #}
+  <div class="band" style="background: linear-gradient(90deg, {{ spectrum | join(', ') }})"></div>
+
+  <div class="body">
+    <nav class="sidebar">
+      <div class="overline">Region</div>
+      <ul class="menu">
+        {% for name in regions %}
+        <li>
+          <a href="?region={{ name | urlencode }}"
+             {%- if name == region %} class="selected" aria-current="page"{% endif %}>{{ name }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+      <hr>
+      <div class="overline">About the data</div>
+      <p class="about">
+        Annual mean surface temperature, as the difference from the 1951-1980 average.
+        Source: <a href="https://data.giss.nasa.gov/gistemp/">NASA GISTEMP v4</a>.
+      </p>
+    </nav>
+
+    <main class="content">
+      <div class="tiles">
+        {% for label, value, note in tiles %}
+        <div class="card tile">
+          <div class="overline">{{ label }}</div>
+          <div class="tile-value">{{ value }}</div>
+          <div class="tile-note">{{ note }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {# Each chart: its canvas and the script that draws it, built by canvasxpress. #}
+      <div class="card">{{ stripes | safe }}</div>
+      <div class="card">{{ anomaly | safe }}</div>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,15 +1,23 @@
 """Tests for CanvasXpress HTML rendering (RStudio/HTML context)."""
 
-from unittest.mock import patch
+import sys
+import types
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from canvasxpress.canvas import CanvasXpress
-from canvasxpress.render.rstudio import CXHtml
+from canvasxpress.render.rstudio import CXHtml, reticulate_r, show_in_rstudio_viewer
 
 CX_EXAMPLE = CanvasXpress(
     render_to="rstudio-test-1",
-    data={"y": {"data": [[1, 2, 3], [4, 5, 6]], "vars": ["A", "B"], "smps": ["s1", "s2", "s3"]}},
+    data={
+        "y": {
+            "data": [[1, 2, 3], [4, 5, 6]],
+            "vars": ["A", "B"],
+            "smps": ["s1", "s2", "s3"],
+        }
+    },
     config={"graphType": "Heatmap"},
 )
 
@@ -46,20 +54,20 @@ class TestCxHtmlRender:
         html = CXHtml(CX_EXAMPLE)
         result = html.render()
         # Returns IPython.display.HTML object
-        assert hasattr(result, 'data') or hasattr(result, '_repr_html_')
+        assert hasattr(result, "data") or hasattr(result, "_repr_html_")
 
     def test_render_html_contains_chart(self):
         html = CXHtml(CX_EXAMPLE)
         result = html.render()
         # The HTML should contain the CanvasXpress chart
-        html_data = result.data if hasattr(result, 'data') else str(result)
+        html_data = result.data if hasattr(result, "data") else str(result)
         assert "CanvasXpress" in html_data or "canvasxpress" in html_data.lower()
 
     def test_render_with_none_canvas(self):
         html = CXHtml(None)
         result = html.render()
         # Should return HTML object even with None canvas
-        assert hasattr(result, 'data') or hasattr(result, '_repr_html_')
+        assert hasattr(result, "data") or hasattr(result, "_repr_html_")
 
     def test_render_with_multiple_charts(self):
         second = CanvasXpress(
@@ -68,19 +76,19 @@ class TestCxHtmlRender:
         )
         html = CXHtml([CX_EXAMPLE, second])
         result = html.render()
-        assert hasattr(result, 'data') or hasattr(result, '_repr_html_')
+        assert hasattr(result, "data") or hasattr(result, "_repr_html_")
 
     def test_render_with_columns(self):
         html = CXHtml(CX_EXAMPLE)
         result = html.render(columns=2)
-        assert hasattr(result, 'data') or hasattr(result, '_repr_html_')
+        assert hasattr(result, "data") or hasattr(result, "_repr_html_")
 
     def test_render_with_debug(self):
         """Test that debug=True returns HTML and debug code."""
         html = CXHtml(CX_EXAMPLE)
         result = html.render(debug=True)
         # Returns HTML object
-        assert hasattr(result, 'data') or hasattr(result, '_repr_html_')
+        assert hasattr(result, "data") or hasattr(result, "_repr_html_")
 
     def test_render_fragment_failure_raises_runtime_error(self):
         with patch("canvasxpress.render.rstudio.CXHtmlDocument") as mock_document:
@@ -151,13 +159,13 @@ class TestCxHtmlDisplayCharts:
 
     def test_display_charts_returns_code(self):
         html = CXHtml(CX_EXAMPLE)
-        code = '<div>test</div>'
+        code = "<div>test</div>"
         result = html.display_charts(code, output_file=None)
         assert result == code
 
     def test_display_charts_with_output_file(self, tmp_path):
         html = CXHtml(CX_EXAMPLE)
-        code = '<div>test</div>'
+        code = "<div>test</div>"
         output_file = tmp_path / "test_output.html"
         result = html.display_charts(code, output_file=str(output_file))
         assert result == code
@@ -166,7 +174,7 @@ class TestCxHtmlDisplayCharts:
 
     def test_display_charts_with_directory_output(self, tmp_path):
         html = CXHtml(CX_EXAMPLE)
-        code = '<div>test</div>'
+        code = "<div>test</div>"
         result = html.display_charts(code, output_file=str(tmp_path))
         assert result == code
         assert (tmp_path / "anonymous.html").read_text(encoding="utf-8") == code
@@ -228,3 +236,76 @@ class TestCxHtmlFill:
     def test_chart_display_code_fill(self):
         code = CXHtml(CX_EXAMPLE).get_chart_display_code(1, fill_to_height=True)
         assert '"fillToWidth": false, "fillToHeight": true' in code
+
+
+class TestShowInRStudioViewer:
+    def test_raises_without_rpy2(self):
+        with patch.dict(sys.modules, {"rpy2": None, "rpy2.robjects": None}):
+            with pytest.raises(RuntimeError, match="rpy2"):
+                show_in_rstudio_viewer(CX_EXAMPLE)
+
+    def test_opens_page_in_viewer(self):
+        fake_robjects = MagicMock()
+        fake_rpy2 = types.ModuleType("rpy2")
+        fake_rpy2.robjects = fake_robjects
+
+        with patch.dict(
+            sys.modules, {"rpy2": fake_rpy2, "rpy2.robjects": fake_robjects}
+        ):
+            show_in_rstudio_viewer(CX_EXAMPLE, fill_to_width=True, fill_to_height=True)
+
+        page = fake_robjects.globalenv.__setitem__.call_args[0][1]
+        assert page.startswith("<!DOCTYPE html>")
+        assert "fillContainer" in page
+        assert "rstudioapi::viewer" in fake_robjects.r.call_args[0][0]
+
+
+class R:
+    """Stands in for reticulate's `r` object, which calls R from Python."""
+
+    def __init__(self, temp_dir):
+        self.temp_dir = temp_dir
+        self.parsed = []
+        self.shown = []
+
+    def tempfile(self, fileext=""):
+        return str(self.temp_dir / f"page{fileext}")
+
+    def parse(self, text):
+        self.parsed.append(text)
+        return text
+
+    def eval(self, expression):
+        assert expression == "rstudioapi::viewer"
+        return self.shown.append
+
+
+class TestShowInRStudioViewerUnderReticulate:
+    @pytest.fixture
+    def r(self, tmp_path, monkeypatch):
+        r = R(tmp_path)
+        monkeypatch.setitem(sys.modules, "rpytools", types.ModuleType("rpytools"))
+        monkeypatch.setattr(sys.modules["__main__"], "r", r, raising=False)
+        return r
+
+    def test_finds_reticulates_r(self, r):
+        assert reticulate_r() is r
+
+    def test_not_under_reticulate(self, r, monkeypatch):
+        monkeypatch.delitem(sys.modules, "rpytools")
+        assert reticulate_r() is None
+
+    def test_ignores_a_script_variable_named_r(self, r, monkeypatch):
+        monkeypatch.setattr(sys.modules["__main__"], "r", 5)
+        assert reticulate_r() is None
+
+    def test_shows_page_through_reticulate_without_rpy2(self, r, tmp_path):
+        with patch.dict(sys.modules, {"rpy2": None, "rpy2.robjects": None}):
+            show_in_rstudio_viewer(CX_EXAMPLE, fill_to_width=True)
+
+        page = tmp_path / "page.html"
+        assert r.shown == [str(page)]
+        assert r.parsed == ["rstudioapi::viewer"]
+        html = page.read_text(encoding="utf-8")
+        assert html.startswith("<!DOCTYPE html>")
+        assert '"fillToWidth": true' in html

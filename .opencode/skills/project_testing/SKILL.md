@@ -25,7 +25,7 @@ uv run invoke test --platform                # full suite + platform visual test
 
 ## Platform visual tests (`tests/functional/platform`)
 
-- Platforms: `streamlit`, `dash`, `shiny`, `jupyter`, `rstudio`. Each renders a
+- Platforms: `streamlit`, `dash`, `shiny`, `nicegui`, `jupyter`, `rstudio`. Each renders a
   minimal live app (or executed notebook / saved page) in headless Chromium
   via Playwright at a 1920x1080 window (device pixel ratio 1), captures the
   window and each chart's on-page box, and compares to canon: chart boxes
@@ -37,8 +37,8 @@ uv run invoke test --platform                # full suite + platform visual test
   `tests/functional/platform/captures/` (git-ignored) for a person to review.
   Approve with `python -m tests.functional.platform.approve <framework>/<case>`.
   **Never approve a capture on the user's behalf** — present it and wait.
-- Skip/fail conditions: the tests skip where Playwright or scikit-image is not
-  installed (Python 3.15 today), and fail with install instructions where
+- Skip/fail conditions: the tests skip where Playwright or Pillow (used with
+  numpy to compare images) is not installed, and fail with install instructions where
   Playwright is installed without its Chromium
   (`python -m playwright install chromium`; add `--with-deps` on Linux).
   They load CanvasXpress from its CDN, so they need network access.
@@ -50,7 +50,7 @@ CircleCI builds on Debian (Bullseye, not Ubuntu) and runs `invoke test`
 (no `--platform`) in three jobs:
 
 - `build-python-oldest`: `python:3.8.18-bullseye`
-- `build-python-latest`: `python:3.15-trixie` (beta)
+- `build-python-latest`: `python:3.15-trixie`
 - `build-python-general`: `python:3.10.12-bullseye` — runs only after oldest
   and latest pass (a failure in either intentionally blocks deployment);
   performs the static analysis (`uvx ruff check ./canvasxpress`,
@@ -74,10 +74,10 @@ uv pip install --python /tmp/cx38/bin/python -e ".[all,dev]"
 
 Delete it afterwards. Never create per-version venvs inside the tree.
 
-## Known issues
+## Image export tests
 
-- Image export (`canvasxpress/render/image.py`) cannot find `npm` on Windows
-  (it is `npm.cmd`) and uses POSIX-only `shlex.quote`, so
-  `test_CXImage.py::test_cx_converst_to_image_base64` and
-  `test_plot.py::test_convert_to_image_returns_none_when_no_nodejs` fail on
-  Windows.
+- Image export (`canvasxpress/render/image.py`) needs Node.js and npm on the
+  `PATH`; it installs its Node packages into `temp_directory()/node` on first
+  use (network needed), never the working directory. The unit tests mock Node,
+  except `test_CXImage.py::test_cx_converst_to_image_base64`, which exports for
+  real where Node.js is available and passes with no images where it is not.
