@@ -346,7 +346,7 @@ tests/functional/platform/captures/
 examples/*/.capture/
 
 # RStudio's per-user project state
-.Rproj.user/
+.Rproj.user
 .Rhistory
 .RData
 .Ruserdata

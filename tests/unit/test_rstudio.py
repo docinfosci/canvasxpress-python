@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from canvasxpress.canvas import CanvasXpress
-from canvasxpress.render.rstudio import CXHtml, show_in_rstudio_viewer
+from canvasxpress.render.rstudio import CXHtml, reticulate_r, show_in_rstudio_viewer
 
 CX_EXAMPLE = CanvasXpress(
     render_to="rstudio-test-1",
@@ -258,3 +258,54 @@ class TestShowInRStudioViewer:
         assert page.startswith("<!DOCTYPE html>")
         assert "fillContainer" in page
         assert "rstudioapi::viewer" in fake_robjects.r.call_args[0][0]
+
+
+class R:
+    """Stands in for reticulate's `r` object, which calls R from Python."""
+
+    def __init__(self, temp_dir):
+        self.temp_dir = temp_dir
+        self.parsed = []
+        self.shown = []
+
+    def tempfile(self, fileext=""):
+        return str(self.temp_dir / f"page{fileext}")
+
+    def parse(self, text):
+        self.parsed.append(text)
+        return text
+
+    def eval(self, expression):
+        assert expression == "rstudioapi::viewer"
+        return self.shown.append
+
+
+class TestShowInRStudioViewerUnderReticulate:
+    @pytest.fixture
+    def r(self, tmp_path, monkeypatch):
+        r = R(tmp_path)
+        monkeypatch.setitem(sys.modules, "rpytools", types.ModuleType("rpytools"))
+        monkeypatch.setattr(sys.modules["__main__"], "r", r, raising=False)
+        return r
+
+    def test_finds_reticulates_r(self, r):
+        assert reticulate_r() is r
+
+    def test_not_under_reticulate(self, r, monkeypatch):
+        monkeypatch.delitem(sys.modules, "rpytools")
+        assert reticulate_r() is None
+
+    def test_ignores_a_script_variable_named_r(self, r, monkeypatch):
+        monkeypatch.setattr(sys.modules["__main__"], "r", 5)
+        assert reticulate_r() is None
+
+    def test_shows_page_through_reticulate_without_rpy2(self, r, tmp_path):
+        with patch.dict(sys.modules, {"rpy2": None, "rpy2.robjects": None}):
+            show_in_rstudio_viewer(CX_EXAMPLE, fill_to_width=True)
+
+        page = tmp_path / "page.html"
+        assert r.shown == [str(page)]
+        assert r.parsed == ["rstudioapi::viewer"]
+        html = page.read_text(encoding="utf-8")
+        assert html.startswith("<!DOCTYPE html>")
+        assert '"fillToWidth": true' in html

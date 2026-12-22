@@ -238,8 +238,9 @@ script or to canvasxpress itself on a machine without RStudio.
   inherits it. `graph()` checks for running apps first: Jupyter, NiceGUI, Dash, Shiny and Streamlit. It then checks
   for RStudio, so an app running inside the IDE still renders for its framework.
 - **The Viewer.** For RStudio, `graph()` writes the chart as a complete HTML page in R's temporary folder and calls
-  R's `rstudioapi::viewer()` on it through [rpy2](https://rpy2.github.io/), which is why the `rstudio` extra
-  includes `rpy2`; it needs neither Shiny nor IPython. The page loads the CanvasXpress library from its CDN, so the Viewer needs network access.
+  R's `rstudioapi::viewer()` on it. Python reaches R through reticulate's own `r` object, as reticulate is what
+  runs Python in RStudio; [rpy2](https://rpy2.github.io/), from the `rstudio` extra, is used only when Python
+  is not run by reticulate. Neither Shiny nor IPython is needed. The page loads the CanvasXpress library from its CDN, so the Viewer needs network access.
 - **Filling the pane.** `fill_to_width` and `fill_to_height` are features of canvasxpress, not of the CanvasXpress
   library: a small script watches the chart's container and redraws the chart at its size with `setDimensions`.
 
@@ -250,9 +251,8 @@ script or to canvasxpress itself on a machine without RStudio.
 | The setup script stops with `uv was not found` | Install uv from [docs.astral.sh/uv](https://docs.astral.sh/uv/), open a new terminal so that it is on the `PATH`, and run the script again. |
 | `lexical error: invalid char in json text` and `Installation of Python not found, Python bindings not loaded` | RStudio has no Python chosen, so reticulate asked `uv` for one, and `uv`'s warnings (such as about a broken `python3.12.exe` on the `PATH`) broke the reply. Run the [setup script](#step-1-run-the-setup-script) and open `warming.Rproj` as in [step 2](#step-2-open-the-project). In your own project, see [In your own project](#in-your-own-project). |
 | `ModuleNotFoundError: No module named 'canvasxpress'` in the Console | reticulate is using a Python without canvasxpress. Check with `reticulate::py_config()`, and open `warming.Rproj` as in [step 2](#step-2-open-the-project). If you moved the repository folder, run the setup script again. |
-| `The RStudio viewer requires rpy2` | The interpreter RStudio uses lacks the `rstudio` extra. Run the setup script again, or in your own project install `canvasxpress[rstudio]` in it. |
-| `Error importing in API mode ... Trying to import in ABI mode.` in the Console | A harmless message from rpy2 on Windows, where its compiled API module is not available. The Viewer still works. |
-| `'sh' is not recognized as an internal or external command` | Also harmless: rpy2 looks for a POSIX shell to ask R for its settings, then falls back. |
+| `The RStudio viewer needs Python to be run by R through reticulate` | Python was started some other way, such as in RStudio's **Terminal** tab. Run the script from the editor or Console as in [Run the example](#run-the-example). |
+| `The RStudio viewer requires rpy2` and `OSError: [WinError 6] The handle is invalid` | Releases of canvasxpress before the setup script reached R through rpy2, which cannot start a subprocess in the RStudio window. Run the setup script again to install canvasxpress from this repository. |
 | `FileNotFoundError: examples/data/global_temperature.csv not found` | The working directory is outside the repository. Open the project as in [step 2](#step-2-open-the-project). |
 | The Viewer stays blank | The page loads CanvasXpress from its CDN: check the network, or open the page in a browser with **Show in new window** and look at its console. |
 | `graph()` cannot identify the target context | Python is running outside RStudio, such as in a terminal. Use [`examples/script`](../script/README.md) there, or `preview_viewer.R` to see the Viewer pages. |

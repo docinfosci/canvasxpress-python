@@ -1,4 +1,5 @@
 import logging
+import sys
 import warnings
 from pathlib import Path
 from typing import Any, List, Optional, Union
@@ -14,8 +15,28 @@ from canvasxpress.render.context import (
 )
 
 # This module imports only the package itself, so that `graph()` can show charts
-# in the RStudio viewer with just the `rstudio` extra (rpy2) installed. IPython
-# and BeautifulSoup, which only `CXHtml` needs, are imported where they are used.
+# in the RStudio viewer without Shiny or IPython installed. IPython and
+# BeautifulSoup, which only `CXHtml` needs, are imported where they are used.
+
+
+def reticulate_r() -> Optional[Any]:
+    """
+    Provides reticulate's `r` object when Python is run by R through reticulate,
+    as it is in RStudio: reticulate places it in the `__main__` module, and it
+    calls R functions in the R session that runs Python.
+
+    Returns:
+        The `r` object, or None when Python is not run by reticulate or the
+        script has replaced `r` with something else.
+    """
+    if "rpytools" not in sys.modules:
+        return None
+
+    r = getattr(sys.modules.get("__main__"), "r", None)
+    if r is None or type(r).__name__ != "R":
+        return None
+
+    return r
 
 
 def show_in_rstudio_viewer(
@@ -24,9 +45,14 @@ def show_in_rstudio_viewer(
     fill_to_height: bool = False,
 ) -> None:
     """
-    Shows a chart in the RStudio viewer pane: writes it to a temporary HTML page
-    and opens the page with `rstudioapi::viewer()` through rpy2. This is what
-    `graph()` does when Python runs in RStudio, such as through reticulate.
+    Shows a chart in the RStudio viewer pane: writes it to an HTML page in the R
+    session's temporary folder, which is where the viewer shows pages from, and
+    opens it with `rstudioapi::viewer()`. This is what `graph()` does when
+    Python runs in RStudio.
+
+    R is called through reticulate when it runs Python, as RStudio does. rpy2 is
+    used otherwise; it is not used under reticulate, as in the RStudio window it
+    cannot start the subprocess it asks R for its settings with.
 
     Args:
         canvas: The CanvasXpress object to show.
@@ -36,8 +62,20 @@ def show_in_rstudio_viewer(
             pane and follow it as it changes. Default is False.
 
     Raises:
-        RuntimeError: If rpy2 is not available.
+        RuntimeError: If Python is not run by reticulate and rpy2 is not
+            available.
     """
+    page = CXHtmlDocument(
+        canvas, fill_to_width=fill_to_width, fill_to_height=fill_to_height
+    ).page()
+
+    r = reticulate_r()
+    if r is not None:
+        path = str(r.tempfile(fileext=".html"))
+        Path(path).write_text(page, encoding="utf-8")
+        r.eval(r.parse(text="rstudioapi::viewer"))(path)
+        return
+
     try:
         warnings.filterwarnings("ignore")
         logging.getLogger("rpy2.rinterface_lib.embedded").setLevel(logging.ERROR)
@@ -46,13 +84,11 @@ def show_in_rstudio_viewer(
 
     except Exception as e:
         raise RuntimeError(
-            "The RStudio viewer requires rpy2: pip install canvasxpress[rstudio]"
+            "The RStudio viewer needs Python to be run by R through reticulate, as"
+            " RStudio does, or else rpy2: pip install canvasxpress[rstudio]"
         ) from e
 
-    document = CXHtmlDocument(
-        canvas, fill_to_width=fill_to_width, fill_to_height=fill_to_height
-    )
-    robjects.globalenv["html"] = document.page()
+    robjects.globalenv["html"] = page
     robjects.r(
         """
         tf <- tempfile(fileext = ".html")
