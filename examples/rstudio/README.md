@@ -18,6 +18,7 @@ the Viewer pages without RStudio, such as to check a change.
 - [What you need](#what-you-need)
 - [Set up RStudio for Python](#set-up-rstudio-for-python)
 - [Run the example](#run-the-example)
+- [In your own project](#in-your-own-project)
 - [The data](#the-data)
 - [Step 1: Load the data and define the charts](#step-1-load-the-data-and-define-the-charts)
 - [Step 2: Show the charts in the Viewer](#step-2-show-the-charts-in-the-viewer)
@@ -32,40 +33,64 @@ the Viewer pages without RStudio, such as to check a change.
 | | |
 |---|---|
 | RStudio Desktop | [posit.co/download/rstudio-desktop](https://posit.co/download/rstudio-desktop/); on Windows the ZIP edition runs without an installer |
-| R | 4.x, with the `reticulate` and `rstudioapi` packages |
-| Python | 3.8 or newer |
-| Packages | `pip install "canvasxpress[rstudio]"` (includes `rpy2`, which the Viewer needs, plus the Jupyter and Shiny extras) |
+| R | 4.x, from [cran.r-project.org](https://cran.r-project.org/) |
+| Python | 3.8 or newer, with `pip install "canvasxpress[rstudio]"` (includes `rpy2`, which the Viewer needs) |
 
-Install the R packages from the RStudio Console:
+You do not need to know R. RStudio uses R behind the scenes to run Python, through two R packages that you
+install once in [step 2](#step-2-install-two-r-packages-once).
+
+## Set up RStudio for Python
+
+These steps are for this repository, which you have set up with one of its setup scripts (they create the `.venv`
+folder with canvasxpress installed). For your own project, see [In your own project](#in-your-own-project).
+
+### Step 1: Open the project
+
+1. Start RStudio.
+2. Choose **File > Open Project...**.
+3. Go to the repository folder, select **`canvasxpress-python.Rproj`**, and select **Open**.
+
+RStudio restarts in the repository. Its name appears at the top right of the window, and the **Files** pane (bottom
+right) lists the repository's files. You can also start RStudio straight into the project from a terminal, for
+example on Windows:
+
+```shell
+"C:\path\to\RStudio\rstudio.exe" "C:\path\to\canvasxpress-python\canvasxpress-python.Rproj"
+```
+
+The repository's [`.Rprofile`](../../.Rprofile) runs whenever R starts in it, and tells R to use the Python in
+`.venv`. There is nothing to choose in RStudio's settings.
+
+### Step 2: Install two R packages, once
+
+Click in the **Console** pane (bottom left, where the `>` prompt is), paste this line and press **Enter**:
 
 ```r
 install.packages(c("reticulate", "rstudioapi"))
 ```
 
-## Set up RStudio for Python
+`reticulate` runs Python inside RStudio and `rstudioapi` lets Python show pages in the Viewer. If RStudio asks
+whether to use a personal library, answer **Yes**. You only do this once per computer.
 
-RStudio runs Python with the interpreter reticulate is given, so choose the one where canvasxpress is installed:
+### Step 3: Check that RStudio found the right Python
 
-1. Open the repository folder as a project (**File > Open Project...**, or **New Project > Existing Directory**),
-   so that the working directory is the repository root.
-2. Choose **Tools > Global Options > Python** (or **Tools > Project Options > Python** for this project only),
-   select **Select...**, and pick the interpreter, such as the project's `.venv`. On Windows that is
-   `.venv\Scripts\python.exe`; on macOS and Linux, `.venv/bin/python`.
-3. Restart R (**Session > Restart R**) so that reticulate picks up the new interpreter.
+In the Console, run:
 
-Alternatively, set `RETICULATE_PYTHON` to the interpreter's path in the project's `.Renviron` file. Without either,
-reticulate uses a `.venv` in the working directory, so opening the repository as a project is often enough. Check
-the choice with `reticulate::py_config()`.
+```r
+reticulate::py_config()
+```
+
+The first line, `python:`, should end in `.venv/Scripts/python.exe` (Windows) or `.venv/bin/python` (macOS,
+Linux). If it shows another Python, or an error, see [Troubleshooting](#troubleshooting).
 
 ## Run the example
 
-Open [`warming.py`](warming.py) in RStudio, then either:
+1. In the **Files** pane, open `examples`, then `rstudio`, and click **`warming.py`**. It opens in the editor (top
+   left).
+2. Select **Source** at the top right of the editor, or press **Ctrl+Shift+S** (**Cmd+Shift+S** on macOS).
 
-- run it a line or selection at a time with **Ctrl+Enter** (**Cmd+Enter** on macOS), which starts a Python session in
-  the Console the first time, or
-- run all of it with **Source** (**Ctrl+Shift+S**).
-
-The Console prints the region's headline numbers:
+RStudio runs the script with `reticulate::source_python(...)`, which you see in the Console, and the Console prints
+the region's headline numbers:
 
 ```
 A Warming World: Global
@@ -74,10 +99,29 @@ A Warming World: Global
   Since 1880-1909   +1.27 °C  of warming
 ```
 
-and the Viewer pane shows the warming stripes and then the bar chart. Use the Viewer's back and forward arrows to
-step between them, its **Show in new window** button to open the current chart in your browser, and the chart's own
-toolbar to filter, zoom or download it. Change `REGION` at the top of the script to `"Northern Hemisphere"` or
-`"Southern Hemisphere"` and run it again to look at a hemisphere.
+and the **Viewer** pane (bottom right) shows the warming stripes and then the bar chart. Use the Viewer's back and
+forward arrows to step between them, its **Show in new window** button to open the current chart in your browser,
+and the chart's own toolbar to filter, zoom or download it. Drag the pane's edges: the chart redraws to fill it.
+
+To run the script a piece at a time instead, put the cursor on a line, or select some lines, and press
+**Ctrl+Enter** (**Cmd+Enter** on macOS). The Console then switches to Python, and its prompt becomes `>>>`; type
+`exit` there to return it to R. To look at a hemisphere, change `REGION` near the top of the script to
+`"Northern Hemisphere"` or `"Southern Hemisphere"` and run it again.
+
+## In your own project
+
+To use canvasxpress from RStudio in a project of your own, give RStudio a Python with canvasxpress installed:
+
+1. Create a virtual environment in your project folder named `.venv` and install the package in it, for example
+   `python -m venv .venv`, then `.venv\Scripts\pip install "canvasxpress[rstudio]"` (Windows) or
+   `.venv/bin/pip install "canvasxpress[rstudio]"` (macOS, Linux).
+2. Open the folder as an RStudio project: **File > New Project... > Existing Directory**, choose the folder, and
+   select **Create Project**. reticulate uses a `.venv` in the project folder by itself.
+3. Install the two R packages as in [step 2](#step-2-install-two-r-packages-once), and check with
+   `reticulate::py_config()` as in [step 3](#step-3-check-that-rstudio-found-the-right-python).
+
+To use a Python elsewhere instead, choose it in **Tools > Project Options > Python > Select...**, then restart R
+(**Session > Restart R**).
 
 ## The data
 
@@ -179,12 +223,12 @@ script or to canvasxpress itself on a machine without RStudio.
 
 | Symptom | Cause and fix |
 |---|---|
-| `lexical error: invalid char in json text` and `Installation of Python not found, Python bindings not loaded` | No interpreter is chosen and the working directory is outside the repository, so reticulate asked `uv` for a Python, and `uv`'s warnings (such as about a broken `python3.12.exe` on the `PATH`) broke the reply. Restart R (**Session > Restart R**), then choose the interpreter as in [Set up RStudio for Python](#set-up-rstudio-for-python), or `setwd()` to the repository, where reticulate finds `.venv` by itself. |
-| `ModuleNotFoundError: No module named 'canvasxpress'` in the Console | reticulate is using another Python. Choose the interpreter as in [Set up RStudio for Python](#set-up-rstudio-for-python), and restart R. Check with `reticulate::py_config()`. |
+| `lexical error: invalid char in json text` and `Installation of Python not found, Python bindings not loaded` | No interpreter is chosen and the working directory is outside the repository, so reticulate asked `uv` for a Python, and `uv`'s warnings (such as about a broken `python3.12.exe` on the `PATH`) broke the reply. Open `canvasxpress-python.Rproj` (**File > Open Project...**), which restarts R in the repository with its `.venv`. In your own project, see [In your own project](#in-your-own-project). |
+| `ModuleNotFoundError: No module named 'canvasxpress'` in the Console | reticulate is using a Python without canvasxpress. Check with `reticulate::py_config()`. Open the project as in [step 1](#step-1-open-the-project); if `.venv` is missing, run the repository's setup script first. |
 | `The RStudio viewer requires rpy2` | Install the extra in the interpreter RStudio uses: `pip install "canvasxpress[rstudio]"`. |
 | `Error importing in API mode ... Trying to import in ABI mode.` in the Console | A harmless message from rpy2 on Windows, where its compiled API module is not available. The Viewer still works. |
 | `'sh' is not recognized as an internal or external command` | Also harmless: rpy2 looks for a POSIX shell to ask R for its settings, then falls back. |
-| `FileNotFoundError: examples/data/global_temperature.csv not found` | The working directory is outside the repository. Open the repository as a project, or **Session > Set Working Directory**. |
+| `FileNotFoundError: examples/data/global_temperature.csv not found` | The working directory is outside the repository. Open the project as in [step 1](#step-1-open-the-project). |
 | The Viewer stays blank | The page loads CanvasXpress from its CDN: check the network, or open the page in a browser with **Show in new window** and look at its console. |
 | `graph()` cannot identify the target context | Python is running outside RStudio, such as in a terminal. Use [`examples/script`](../script/README.md) there, or `preview_viewer.R` to see the Viewer pages. |
 

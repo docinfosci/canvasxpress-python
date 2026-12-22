@@ -344,3 +344,9 @@ tests/functional/platform/captures/
 
 # Example pages built only to be captured (examples/capture.py)
 examples/*/.capture/
+
+# RStudio's per-user project state
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
