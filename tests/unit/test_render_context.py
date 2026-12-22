@@ -362,6 +362,28 @@ class TestFill:
         head = page.split("<body>")[0]
         assert "html, body { height: 100%; margin: 0; }" in head
 
+    @pytest.mark.parametrize(
+        "fill_to_width, fill_to_height, hidden",
+        [
+            (False, False, []),
+            (True, False, ["overflow-x"]),
+            (False, True, ["overflow-y"]),
+            (True, True, ["overflow-x", "overflow-y"]),
+        ],
+    )
+    def test_page_does_not_scroll_in_a_filled_dimension(
+        self, fill_to_width, fill_to_height, hidden
+    ):
+        page = CXHtmlDocument(
+            _chart("one"), fill_to_width=fill_to_width, fill_to_height=fill_to_height
+        ).page()
+        head = page.split("<body>")[0]
+        for overflow in ["overflow-x", "overflow-y"]:
+            rule = f"html, body {{ {overflow}: hidden; }}"
+            assert (rule in head) == (overflow in hidden)
+        if not hidden:
+            assert "<style>" not in head
+
     def test_fills_duplicate_charts_by_their_unique_ids(self):
         document = CXHtmlDocument([_chart("same"), _chart("same")], fill_to_width=True)
         page = document.page()

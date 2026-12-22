@@ -339,7 +339,8 @@ class CXHtmlDocument:
         """
         Provides the arranged charts as a complete HTML page. With
         `fill_to_height` the page body takes the full height of the window, which
-        the charts then fill.
+        the charts then fill. The page does not scroll in a dimension that the
+        charts fill.
 
         Returns:
             The HTML page.
@@ -348,16 +349,25 @@ class CXHtmlDocument:
             part for part in [self.layout_html(), self.scripts_html()] if part
         )
 
-        # A page's height otherwise comes from its content, which leaves nothing
-        # to fill. The padding stands in for the body margin it replaces.
-        style = (
-            "<style>\n"
-            "html, body { height: 100%; margin: 0; }\n"
-            "body { padding: 8px; box-sizing: border-box; }\n"
-            "</style>\n"
-            if self.fill_to_height
-            else ""
-        )
+        rules = []
+        if self.fill_to_height:
+            # A page's height otherwise comes from its content, which leaves
+            # nothing to fill. The padding stands in for the body margin it
+            # replaces.
+            rules += [
+                "html, body { height: 100%; margin: 0; }",
+                "body { padding: 8px; box-sizing: border-box; }",
+            ]
+        # A filled dimension is sized to the window, so the page does not scroll
+        # in it. CanvasXpress draws its edge toolbars a border's width past the
+        # chart, and with classic scrollbars, such as in RStudio's viewer on
+        # Windows, a scrollbar brought in by that overflow takes room from the
+        # chart, which redraws smaller, which removes the scrollbar, and so on.
+        if self.fill_to_width:
+            rules.append("html, body { overflow-x: hidden; }")
+        if self.fill_to_height:
+            rules.append("html, body { overflow-y: hidden; }")
+        style = "<style>\n" + "\n".join(rules) + "\n</style>\n" if rules else ""
 
         return (
             "<!DOCTYPE html>\n"
