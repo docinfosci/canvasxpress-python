@@ -1,4 +1,4 @@
-# agents.md
+# AGENTS.md
 
 ## Project Overview
 The project overview is documented in the `README.md` file located in the root directory.
