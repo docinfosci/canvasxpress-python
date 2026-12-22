@@ -153,12 +153,11 @@ def graph(
         _context = _g_context
 
     if _context == CONTEXT_RSTUDIO:
-        from canvasxpress.render.shiny import CXShinyWidget
+        from canvasxpress.render.rstudio import show_in_rstudio_viewer
 
-        plotter = CXShinyWidget(
+        show_in_rstudio_viewer(
             canvas, fill_to_width=fill_to_width, fill_to_height=fill_to_height
         )
-        plotter._repr_rstudio_viewer_()
 
     elif _context == CONTEXT_SHINY:
         from canvasxpress.render.shiny import CXShinyWidget

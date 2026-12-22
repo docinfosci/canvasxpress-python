@@ -350,3 +350,5 @@ examples/*/.capture/
 .Rhistory
 .RData
 .Ruserdata
+# RStudio example project, written by examples/rstudio/setup.sh or setup.bat
+examples/rstudio/warming.Rproj

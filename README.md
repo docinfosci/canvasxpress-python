@@ -107,6 +107,11 @@ working folder instead of the current directory. Without Node.js it warns and re
 of raising an error. A custom library URL set with `set_js_library_url()` or `set_css_library_url()` is no longer
 overridden by `set_cdn_edition()`.
 
+**RStudio** — `graph()` in RStudio now needs only the `rstudio` extra; it used to fail unless Shiny was also
+installed. The [RStudio example](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/rstudio/README.md)
+comes with a setup script for Windows and for macOS and Linux. The script creates the Python environment with uv
+and writes an RStudio project that uses it, so you only have to open the project and run the script.
+
 > **Deprecation warning:** Support for `CXGraphType` and `CXGraphTypeOptions` ends **January 2027**.
 > Migrate chart type declarations to the `str` values recognized by the CanvasXpress JavaScript library,
 > as listed on the [canvasxpress.org](https://www.canvasxpress.org) home page, and pass them directly as the
@@ -212,7 +217,7 @@ Install the base package with `pip install canvasxpress` or `uv add canvasxpress
 | `streamlit` | `pip install "canvasxpress[streamlit]"` — Streamlit; renders in the app page with `st.components.v2` |
 | `shiny` | `pip install "canvasxpress[shiny]"` — Shiny for Python |
 | `nicegui` | `pip install "canvasxpress[nicegui]"` — NiceGUI; installs the newest NiceGUI edition your Python supports (2.24 on 3.8 through 4.x on 3.11+) |
-| `rstudio` | `pip install "canvasxpress[rstudio]"` — RStudio IDE Viewer (includes jupyter + shiny) |
+| `rstudio` | `pip install "canvasxpress[rstudio]"` — RStudio IDE Viewer (rpy2) |
 | `all` | `pip install "canvasxpress[all]"` — all frameworks |
 
 ## Usage
@@ -1114,7 +1119,9 @@ from charts import bar_chart
 graph(bar_chart(), fill_to_width=True, fill_to_height=True)  # fills the Viewer pane
 ```
 
-Open `warming.py` in RStudio and run it with **Ctrl+Enter** or **Source**. Read the
+Run `examples/rstudio/setup.bat` (Windows) or `sh examples/rstudio/setup.sh` (macOS, Linux), which creates the
+Python environment with uv and writes an RStudio project for it, then open `examples/rstudio/warming.Rproj` in
+RStudio and **Source** `warming.py`. Read the
 [RStudio guide](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/rstudio/README.md).
 
 </details>

@@ -1,8 +1,7 @@
+import logging
+import warnings
 from pathlib import Path
 from typing import Any, List, Optional, Union
-
-from bs4 import BeautifulSoup
-from IPython.display import HTML
 
 from canvasxpress.canvas import CanvasXpress
 from canvasxpress.render.base import CXRenderable
@@ -13,6 +12,54 @@ from canvasxpress.render.context import (
     CXLibraryAssets,
     write_html_file,
 )
+
+# This module imports only the package itself, so that `graph()` can show charts
+# in the RStudio viewer with just the `rstudio` extra (rpy2) installed. IPython
+# and BeautifulSoup, which only `CXHtml` needs, are imported where they are used.
+
+
+def show_in_rstudio_viewer(
+    canvas: CanvasXpress,
+    fill_to_width: bool = False,
+    fill_to_height: bool = False,
+) -> None:
+    """
+    Shows a chart in the RStudio viewer pane: writes it to a temporary HTML page
+    and opens the page with `rstudioapi::viewer()` through rpy2. This is what
+    `graph()` does when Python runs in RStudio, such as through reticulate.
+
+    Args:
+        canvas: The CanvasXpress object to show.
+        fill_to_width: True to have the chart take the width of the viewer pane
+            and follow it as it changes. Default is False.
+        fill_to_height: True to have the chart take the height of the viewer
+            pane and follow it as it changes. Default is False.
+
+    Raises:
+        RuntimeError: If rpy2 is not available.
+    """
+    try:
+        warnings.filterwarnings("ignore")
+        logging.getLogger("rpy2.rinterface_lib.embedded").setLevel(logging.ERROR)
+
+        from rpy2 import robjects
+
+    except Exception as e:
+        raise RuntimeError(
+            "The RStudio viewer requires rpy2: pip install canvasxpress[rstudio]"
+        ) from e
+
+    document = CXHtmlDocument(
+        canvas, fill_to_width=fill_to_width, fill_to_height=fill_to_height
+    )
+    robjects.globalenv["html"] = document.page()
+    robjects.r(
+        """
+        tf <- tempfile(fileext = ".html")
+        writeLines(html, tf)
+        rstudioapi::viewer(tf)
+        """
+    )
 
 
 class CXHtml(CXRenderable):
@@ -57,6 +104,8 @@ class CXHtml(CXRenderable):
         Returns:
             The formatted HTML code.
         """
+        from bs4 import BeautifulSoup
+
         pretty_code = BeautifulSoup(code, "html.parser").prettify()
         return pretty_code
 
@@ -151,6 +200,8 @@ class CXHtml(CXRenderable):
         Raises:
             RuntimeError: If there is an error creating the output cell.
         """
+        from IPython.display import HTML
+
         debug_output = bool(kwargs.get("debug") or False)
         fill_to_width = bool(kwargs.get("fill_to_width") or False)
         fill_to_height = bool(kwargs.get("fill_to_height") or False)

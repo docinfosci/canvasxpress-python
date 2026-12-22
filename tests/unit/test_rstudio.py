@@ -1,15 +1,23 @@
 """Tests for CanvasXpress HTML rendering (RStudio/HTML context)."""
 
-from unittest.mock import patch
+import sys
+import types
+from unittest.mock import MagicMock, patch
 
 import pytest
 
 from canvasxpress.canvas import CanvasXpress
-from canvasxpress.render.rstudio import CXHtml
+from canvasxpress.render.rstudio import CXHtml, show_in_rstudio_viewer
 
 CX_EXAMPLE = CanvasXpress(
     render_to="rstudio-test-1",
-    data={"y": {"data": [[1, 2, 3], [4, 5, 6]], "vars": ["A", "B"], "smps": ["s1", "s2", "s3"]}},
+    data={
+        "y": {
+            "data": [[1, 2, 3], [4, 5, 6]],
+            "vars": ["A", "B"],
+            "smps": ["s1", "s2", "s3"],
+        }
+    },
     config={"graphType": "Heatmap"},
 )
 
@@ -46,20 +54,20 @@ class TestCxHtmlRender:
         html = CXHtml(CX_EXAMPLE)
         result = html.render()
         # Returns IPython.display.HTML object
-        assert hasattr(result, 'data') or hasattr(result, '_repr_html_')
+        assert hasattr(result, "data") or hasattr(result, "_repr_html_")
 
     def test_render_html_contains_chart(self):
         html = CXHtml(CX_EXAMPLE)
         result = html.render()
         # The HTML should contain the CanvasXpress chart
-        html_data = result.data if hasattr(result, 'data') else str(result)
+        html_data = result.data if hasattr(result, "data") else str(result)
         assert "CanvasXpress" in html_data or "canvasxpress" in html_data.lower()
 
     def test_render_with_none_canvas(self):
         html = CXHtml(None)
         result = html.render()
         # Should return HTML object even with None canvas
-        assert hasattr(result, 'data') or hasattr(result, '_repr_html_')
+        assert hasattr(result, "data") or hasattr(result, "_repr_html_")
 
     def test_render_with_multiple_charts(self):
         second = CanvasXpress(
@@ -68,19 +76,19 @@ class TestCxHtmlRender:
         )
         html = CXHtml([CX_EXAMPLE, second])
         result = html.render()
-        assert hasattr(result, 'data') or hasattr(result, '_repr_html_')
+        assert hasattr(result, "data") or hasattr(result, "_repr_html_")
 
     def test_render_with_columns(self):
         html = CXHtml(CX_EXAMPLE)
         result = html.render(columns=2)
-        assert hasattr(result, 'data') or hasattr(result, '_repr_html_')
+        assert hasattr(result, "data") or hasattr(result, "_repr_html_")
 
     def test_render_with_debug(self):
         """Test that debug=True returns HTML and debug code."""
         html = CXHtml(CX_EXAMPLE)
         result = html.render(debug=True)
         # Returns HTML object
-        assert hasattr(result, 'data') or hasattr(result, '_repr_html_')
+        assert hasattr(result, "data") or hasattr(result, "_repr_html_")
 
     def test_render_fragment_failure_raises_runtime_error(self):
         with patch("canvasxpress.render.rstudio.CXHtmlDocument") as mock_document:
@@ -151,13 +159,13 @@ class TestCxHtmlDisplayCharts:
 
     def test_display_charts_returns_code(self):
         html = CXHtml(CX_EXAMPLE)
-        code = '<div>test</div>'
+        code = "<div>test</div>"
         result = html.display_charts(code, output_file=None)
         assert result == code
 
     def test_display_charts_with_output_file(self, tmp_path):
         html = CXHtml(CX_EXAMPLE)
-        code = '<div>test</div>'
+        code = "<div>test</div>"
         output_file = tmp_path / "test_output.html"
         result = html.display_charts(code, output_file=str(output_file))
         assert result == code
@@ -166,7 +174,7 @@ class TestCxHtmlDisplayCharts:
 
     def test_display_charts_with_directory_output(self, tmp_path):
         html = CXHtml(CX_EXAMPLE)
-        code = '<div>test</div>'
+        code = "<div>test</div>"
         result = html.display_charts(code, output_file=str(tmp_path))
         assert result == code
         assert (tmp_path / "anonymous.html").read_text(encoding="utf-8") == code
@@ -228,3 +236,25 @@ class TestCxHtmlFill:
     def test_chart_display_code_fill(self):
         code = CXHtml(CX_EXAMPLE).get_chart_display_code(1, fill_to_height=True)
         assert '"fillToWidth": false, "fillToHeight": true' in code
+
+
+class TestShowInRStudioViewer:
+    def test_raises_without_rpy2(self):
+        with patch.dict(sys.modules, {"rpy2": None, "rpy2.robjects": None}):
+            with pytest.raises(RuntimeError, match="rpy2"):
+                show_in_rstudio_viewer(CX_EXAMPLE)
+
+    def test_opens_page_in_viewer(self):
+        fake_robjects = MagicMock()
+        fake_rpy2 = types.ModuleType("rpy2")
+        fake_rpy2.robjects = fake_robjects
+
+        with patch.dict(
+            sys.modules, {"rpy2": fake_rpy2, "rpy2.robjects": fake_robjects}
+        ):
+            show_in_rstudio_viewer(CX_EXAMPLE, fill_to_width=True, fill_to_height=True)
+
+        page = fake_robjects.globalenv.__setitem__.call_args[0][1]
+        assert page.startswith("<!DOCTYPE html>")
+        assert "fillContainer" in page
+        assert "rstudioapi::viewer" in fake_robjects.r.call_args[0][0]

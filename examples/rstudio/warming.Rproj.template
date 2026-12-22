@@ -9,5 +9,9 @@ UseSpacesForTab: Yes
 NumSpacesForTab: 4
 Encoding: UTF-8
 
-AutoAppendNewline: Yes
-StripTrailingWhitespace: Yes
+RnwWeave: Sweave
+LaTeX: pdfLaTeX
+
+PythonType: virtualenv
+PythonVersion: @PYTHON_VERSION@
+PythonPath: @PYTHON_PATH@

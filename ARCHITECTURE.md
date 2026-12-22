@@ -50,9 +50,9 @@ canvasxpress/
 │   ├── jupyter.py           CXNoteBook (IPython display objects) + inject_cx_assets()
 │   ├── streamlit.py         plot(): Custom Components v2 (or iframes on old releases)
 │   ├── dash.py              CXDashElement: the Dash component, defined in Python
-│   ├── shiny.py             Shiny tags/outputs + render objects for Shiny and RStudio viewers
+│   ├── shiny.py             Shiny tags/outputs + render objects for Shiny
 │   ├── nicegui.py           CXNiceGUIElement: a NiceGUI element (NiceGUI 2.24+, the newest edition per Python; gated)
-│   ├── rstudio.py           CXHtml for RStudio
+│   ├── rstudio.py           show_in_rstudio_viewer() (graph() in RStudio) + CXHtml; imports neither Shiny nor IPython at load
 │   ├── popup.py             CXBrowserPopup: saved page + local browser window
 │   ├── image.py             PNG/SVG export through Node.js (canvasxpress-cli, installed into temp_directory()/node)
 │   ├── json.py              Reproducible JSON (convert_to_reproducible_json)
@@ -185,7 +185,7 @@ which is safe because such code runs at display time, not import time. Do not
 | Dash | `CXDashElement` | `LIBRARY_LOADER` (in-app) | Component defined in Python (`render/dash.py`), backed by `canvasxpress-react.js` which uses the shared loader |
 | Shiny | tags/outputs in `shiny.py` | `LIBRARY_NONE` | The app head provides the library; a license is still loaded |
 | NiceGUI | `CXNiceGUIElement` | `LIBRARY_LOADER` (in-app) | A NiceGUI element backed by the Vue component `canvasxpress_nicegui.js`, which NiceGUI loads as an ES module; the shared loader and fill scripts are registered as NiceGUI libraries and imported by it. Charts render in the page DOM (one library copy, can broadcast); duplicate `render_to` IDs get a suffix as in Streamlit. Gated: see §5.1 |
-| RStudio | `CXHtml` | `LIBRARY_TAGS` / `LIBRARY_LOADER` | Same naming as Jupyter for `output_file` directories |
+| RStudio | `show_in_rstudio_viewer()`, `CXHtml` | `page()` / `LIBRARY_TAGS` | `graph()` writes a full `page()` to R's temp folder and opens it with `rstudioapi::viewer()` through rpy2, so the `rstudio` extra needs only rpy2 (`CXShinyWidget._repr_rstudio_viewer_` delegates to it). `CXHtml` gives HTML for Quarto and saved pages, with the same naming as Jupyter for `output_file` directories |
 | Browser | `CXBrowserPopup` | `LIBRARY_TAGS` | Saved in a per-user temp folder, named after the charts (`files.py`), opened locally; browser/OS detection via `context/platform.py` |
 | Image | `image.py` | — | PNG/SVG through Node.js + `canvasxpress-cli` (headless Chromium via Playwright), installed once into `temp_directory()/node` (staged, then renamed into place) and run as `node <cli> ...` from an argument list, never a shell string; each export writes to a short-lived `images-*` folder there. No HTML of our own. Without Node.js the renderers warn (`RuntimeWarning`) and return no images, and `convert_to_image` returns None |
 | JSON | `json.py` | — | `convert_to_reproducible_json`: the `{data, config, ...}` spec with no HTML/JS |
