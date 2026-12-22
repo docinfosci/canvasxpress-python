@@ -85,7 +85,7 @@ def show_in_rstudio_viewer(
     except Exception as e:
         raise RuntimeError(
             "The RStudio viewer needs Python to be run by R through reticulate, as"
-            " RStudio does, or else rpy2: pip install canvasxpress[rstudio]"
+            " RStudio does, or else rpy2: pip install rpy2"
         ) from e
 
     robjects.globalenv["html"] = page

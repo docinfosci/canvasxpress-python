@@ -239,8 +239,8 @@ script or to canvasxpress itself on a machine without RStudio.
   for RStudio, so an app running inside the IDE still renders for its framework.
 - **The Viewer.** For RStudio, `graph()` writes the chart as a complete HTML page in R's temporary folder and calls
   R's `rstudioapi::viewer()` on it. Python reaches R through reticulate's own `r` object, as reticulate is what
-  runs Python in RStudio; [rpy2](https://rpy2.github.io/), from the `rstudio` extra, is used only when Python
-  is not run by reticulate. Neither Shiny nor IPython is needed. The page loads the CanvasXpress library from its CDN, so the Viewer needs network access.
+  runs Python in RStudio, so the `rstudio` extra installs nothing; [rpy2](https://rpy2.github.io/) is used
+  instead if it is installed and Python is not run by reticulate. Neither Shiny nor IPython is needed. The page loads the CanvasXpress library from its CDN, so the Viewer needs network access.
 - **Filling the pane.** `fill_to_width` and `fill_to_height` are features of canvasxpress, not of the CanvasXpress
   library: a small script watches the chart's container and redraws the chart at its size with `setDimensions`.
 

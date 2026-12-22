@@ -55,7 +55,7 @@ Dependencies are declared in `pyproject.toml` (which replaced the former `requir
 - The local environment is uv's default `.venv`, pinned to Python 3.13 by the tracked `.python-version` file (uv downloads the interpreter if it is missing). The project is installed editable, so source edits take effect immediately.
 - `uv.lock` is committed and is the source of truth for local resolutions; keep it in step with `pyproject.toml` (commit both together).
 - Sync the environment after `git pull` or any dependency change:
-  - `uv sync --extra all --extra dev` (R available), or `uv sync --extra dash --extra jupyter --extra streamlit --extra shiny --extra nicegui --extra dev` (no R, skips rpy2).
+  - `uv sync --extra all --extra dev`. No extra needs R: R is only needed to run the RStudio example and capture its screenshot.
   - The setup scripts (`setup_mac.sh`, `setup_linux.sh`, `setup_windows.bat`) do this on fresh machines.
 - `canvasxpress/version.txt` and `README.pypi.md` (both generated, git-ignored) are read when the project is built; the setup scripts, `build_local.sh` and the CircleCI deploy job generate them first with `uv run --no-project --with pytz --with gitpython python build_pkg_setup.py`. Without them setuptools still builds, with no long description, so a published build must always run `build_pkg_setup.py` first.
 - `README.pypi.md` is the package's long description on PyPI/TestPyPI. PyPI cannot follow relative links, so `README.md` links to this repository's files with absolute GitHub URLs on the `main` branch (the released docs). `build_pkg_setup.py` copies `README.md` unchanged on `main`/`master` (PyPI releases) and, on every other branch (TestPyPI development builds), points those links at `develop`. Never edit `README.pypi.md`; write `README.md` links as `https://github.com/docinfosci/canvasxpress-python/blob/main/...` or `https://raw.githubusercontent.com/docinfosci/canvasxpress-python/main/...`.
@@ -72,10 +72,10 @@ CI does not use `uv sync`: each job creates `./venv` with `uv venv` and installs
 The `build_local.sh` script is used to prepare the package for publication. It generates `canvasxpress/version.txt` and `README.pypi.md` (via `build_pkg_setup.py`), syncs the uv-managed `.venv`, runs ruff and vermin, runs the test suite including the platform visual tests, and builds the distribution.
 
 ### Build Platforms
-- **Local development (macOS)**: Run `./setup_mac.sh` to create the uv-managed `.venv` (Python 3.13 per `.python-version`; uv downloads the interpreter if missing). Uses Homebrew to install R (`brew install r`) and Node.js (`nvm install`). Run `./build_local.sh` to build.
+- **Local development (macOS)**: Run `./setup_mac.sh` to create the uv-managed `.venv` (Python 3.13 per `.python-version`; uv downloads the interpreter if missing). Uses Homebrew for Node.js (`nvm install`); R is optional (`brew install r`), for the RStudio example only. Run `./build_local.sh` to build.
 - **Local development (Linux, Debian/Ubuntu)**: Run `./setup_linux.sh` to create `.venv`; it installs build tools and Chromium's system libraries with apt.
-- **Local development (Windows)**: Run `.\setup_windows.bat` from cmd or PowerShell. Installs Node.js, uv and Git via winget or Chocolatey; R is optional (rpy2 is skipped if R is not found). An editor's Ruff server running from `.venv\Scripts\ruff.exe` locks the environment; close it before deleting or rebuilding `.venv`.
-- All three setup scripts skip rpy2 (they install the individual framework extras instead of `all`) when R is not found, and install Playwright's Chromium for the platform visual tests.
+- **Local development (Windows)**: Run `.\setup_windows.bat` from cmd or PowerShell. Installs Node.js, uv and Git via winget or Chocolatey; R is optional, for the RStudio example only. An editor's Ruff server running from `.venv\Scripts\ruff.exe` locks the environment; close it before deleting or rebuilding `.venv`.
+- All three setup scripts install the `all` and `dev` extras whether or not R is found (they report it, as the RStudio example needs it), and install Playwright's Chromium for the platform visual tests.
 - **CI/CD (Debian Bullseye)**: CircleCI builds use Debian Docker images (not Ubuntu). Three build profiles:
   - `build-python-oldest`: `python:3.8.18-bullseye`
   - `build-python-latest`: `python:3.15-trixie` (Debian 13, since no bullseye image exists for 3.15)
@@ -84,18 +84,11 @@ The `build_local.sh` script is used to prepare the package for publication. It g
 - `build_local.sh` simulates the CircleCI build locally (on the shared `.venv`), and additionally installs Playwright's Chromium (`--with-deps` on Linux) and runs the platform visual tests (`invoke test --platform`).
 
 **Important:** CircleCI uses Debian Bullseye, NOT Ubuntu. When installing packages:
-- Use `https://cloud.r-project.org/bin/linux/debian bullseye-cran40/` for R (NOT jammy-cran40)
 - Use `apt-get` with Debian packages, NOT Ubuntu packages
 - The deploy image is `python:3.10.12-bullseye` (Debian 11)
 
-### R Dependency
-The `rpy2` package requires R to be installed:
-- **macOS**: `brew install r` (via Homebrew)
-- **CI/Debian Bullseye**: Added via CRAN Debian repository (`bullseye-cran40`), NOT Ubuntu Jammy
-
-**R in CI:** Each `run:` step in CircleCI runs in a separate shell. To persist R_HOME across steps:
-1. R installation step: saves R_HOME to `$HOME/.r_home`
-2. Steps needing R (Python deps, tests): reads `$HOME/.r_home` and exports R_HOME
+### R
+The package does not need R: in RStudio, `graph()` reaches R through reticulate, which runs Python there, and the `rstudio` extra installs nothing (it is kept so that `canvasxpress[rstudio]` still installs). rpy2 is used only if it is installed and Python is not run by reticulate. CI does not install R. R, with the `reticulate` and `rstudioapi` packages, is needed only to run the RStudio example and to capture its screenshot (`examples/rstudio`).
 
 ### Skill Installation Validation
 During local builds, the skill installation is validated to ensure all expected skills are present:

@@ -4,7 +4,7 @@
 ::
 :: Checks/installs: Node.js, uv, Git (via winget or Chocolatey),
 ::                  Python (via uv, if the requested version is missing)
-:: Checks only:     R (optional, for rpy2)
+:: Checks only:     R (optional, for the RStudio example)
 ::
 :: Creates a single uv-managed development environment (.venv) on Python 3.13
 :: (pinned by .python-version; uv downloads it if missing). Python 3.8
@@ -93,7 +93,7 @@ if errorlevel 1 (
 )
 call :print_ok "Python !PY_VER! [!PYTHON_EXE!]"
 
-:: -- R (for rpy2 - optional) -------------------------------------------------
+:: -- R (optional, for the RStudio example) -----------------------------------
 call :print_header "R"
 
 :: The R installer does not add R to PATH, so also look where it installs:
@@ -113,14 +113,12 @@ if not defined R_FOUND (
 if defined R_FOUND (
     for /f "tokens=3" %%v in ('R --version 2^>^&1 ^| findstr /b /c:"R version"') do set "R_VER=%%v"
     call :print_ok "R !R_VER!"
-    set "EXTRAS=all,dev"
-    set "EXTRA_ARGS=--extra all --extra dev"
 ) else (
-    call :print_info "R not found - rpy2 extra will be skipped."
+    call :print_info "R not found. It is only needed for the RStudio example (examples\rstudio)."
     call :print_info "Install if needed: winget install RProject.R"
-    set "EXTRAS=dash,jupyter,streamlit,shiny,nicegui,dev"
-    set "EXTRA_ARGS=--extra dash --extra jupyter --extra streamlit --extra shiny --extra nicegui --extra dev"
 )
+set "EXTRAS=all,dev"
+set "EXTRA_ARGS=--extra all --extra dev"
 
 :: -- Git ---------------------------------------------------------------------
 call :print_header "Git"

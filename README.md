@@ -43,7 +43,7 @@
 | **Python Package Author & Maintainer** | [Dr. Todd C. Brett](https://www.linkedin.com/in/toddbrett/) |
 | **R Package Author & Maintainer** | [Dr. Constance M. Brett](https://www.linkedin.com/in/conniebprofile/) |
 | **Contributors** | Dr. Jennifer Walker · Eng. Mennahtullah Mabrouk · Eng. Mohamed Ali |
-| **AI Agents** | Made with ❤️ by People with a little help from Qwen and Claude. |
+| **AI Agents** | Made with ❤️ by People and a little help from Qwen and Claude. |
 
 ### Quick Start
 
@@ -107,8 +107,9 @@ working folder instead of the current directory. Without Node.js it warns and re
 of raising an error. A custom library URL set with `set_js_library_url()` or `set_css_library_url()` is no longer
 overridden by `set_cdn_edition()`.
 
-**RStudio** — `graph()` in RStudio now needs only the `rstudio` extra; it used to fail unless Shiny was also
-installed. The [RStudio example](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/rstudio/README.md)
+**RStudio** — `graph()` in RStudio now reaches R through reticulate, which runs Python in RStudio, so the
+`rstudio` extra no longer installs rpy2, and it no longer needs Shiny either. Charts that fill the Viewer pane no
+longer flicker as scrollbars come and go. The [RStudio example](https://github.com/docinfosci/canvasxpress-python/blob/main/examples/rstudio/README.md)
 comes with a setup script for Windows and for macOS and Linux. The script creates the Python environment with uv
 and writes an RStudio project that uses it, so you only have to open the project and run the script.
 
@@ -217,7 +218,7 @@ Install the base package with `pip install canvasxpress` or `uv add canvasxpress
 | `streamlit` | `pip install "canvasxpress[streamlit]"` — Streamlit; renders in the app page with `st.components.v2` |
 | `shiny` | `pip install "canvasxpress[shiny]"` — Shiny for Python |
 | `nicegui` | `pip install "canvasxpress[nicegui]"` — NiceGUI; installs the newest NiceGUI edition your Python supports (2.24 on 3.8 through 4.x on 3.11+) |
-| `rstudio` | `pip install "canvasxpress[rstudio]"` — RStudio IDE Viewer (rpy2) |
+| `rstudio` | `pip install "canvasxpress[rstudio]"` — RStudio IDE Viewer; installs nothing extra, as reticulate reaches R |
 | `all` | `pip install "canvasxpress[all]"` — all frameworks |
 
 ## Usage

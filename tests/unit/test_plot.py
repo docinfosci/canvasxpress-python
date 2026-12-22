@@ -202,7 +202,7 @@ def test_graph_rstudio_context():
 
 
 def test_rstudio_viewer_needs_neither_shiny_nor_ipython():
-    """Showing a chart in RStudio needs only the rstudio extra (rpy2)."""
+    """Showing a chart in RStudio needs neither Shiny nor IPython."""
     import subprocess
     import sys
 
