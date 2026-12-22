@@ -53,7 +53,9 @@ RStudio runs Python with the interpreter reticulate is given, so choose the one 
    `.venv\Scripts\python.exe`; on macOS and Linux, `.venv/bin/python`.
 3. Restart R (**Session > Restart R**) so that reticulate picks up the new interpreter.
 
-Alternatively, set `RETICULATE_PYTHON` to the interpreter's path in the project's `.Renviron` file.
+Alternatively, set `RETICULATE_PYTHON` to the interpreter's path in the project's `.Renviron` file. Without either,
+reticulate uses a `.venv` in the working directory, so opening the repository as a project is often enough. Check
+the choice with `reticulate::py_config()`.
 
 ## Run the example
 
@@ -177,6 +179,7 @@ script or to canvasxpress itself on a machine without RStudio.
 
 | Symptom | Cause and fix |
 |---|---|
+| `lexical error: invalid char in json text` and `Installation of Python not found, Python bindings not loaded` | No interpreter is chosen and the working directory is outside the repository, so reticulate asked `uv` for a Python, and `uv`'s warnings (such as about a broken `python3.12.exe` on the `PATH`) broke the reply. Restart R (**Session > Restart R**), then choose the interpreter as in [Set up RStudio for Python](#set-up-rstudio-for-python), or `setwd()` to the repository, where reticulate finds `.venv` by itself. |
 | `ModuleNotFoundError: No module named 'canvasxpress'` in the Console | reticulate is using another Python. Choose the interpreter as in [Set up RStudio for Python](#set-up-rstudio-for-python), and restart R. Check with `reticulate::py_config()`. |
 | `The RStudio viewer requires rpy2` | Install the extra in the interpreter RStudio uses: `pip install "canvasxpress[rstudio]"`. |
 | `Error importing in API mode ... Trying to import in ABI mode.` in the Console | A harmless message from rpy2 on Windows, where its compiled API module is not available. The Viewer still works. |
