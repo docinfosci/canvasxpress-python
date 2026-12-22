@@ -1,0 +1,150 @@
+/* A Warming World: Flask serves this file from the static/ folder. */
+
+body {
+  margin: 0;
+  background: #f5f7fa;
+  color: #1d2733;
+  font-family: Roboto, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 64px;
+  padding: 0 16px;
+  background: #0b1f3a;
+  color: #ffffff;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.header span {
+  color: #bbdefb;
+  font-size: 16px;
+}
+
+.band {
+  height: 6px;
+}
+
+.body {
+  display: flex;
+  min-height: calc(100vh - 70px);
+}
+
+.sidebar {
+  flex: 0 0 240px;
+  box-sizing: border-box;
+  padding: 16px;
+  background: #ffffff;
+  border-right: 1px solid #e0e0e0;
+}
+
+.sidebar hr {
+  margin: 16px 0;
+  border: none;
+  border-top: 1px solid #e0e0e0;
+}
+
+.overline {
+  color: #757575;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.17em;
+  line-height: 32px;
+}
+
+/* The region menu: plain links, drawn as radio buttons. */
+.menu {
+  margin: 0;
+  padding: 8px 0;
+  list-style: none;
+}
+
+.menu a {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px;
+  border-radius: 4px;
+  color: inherit;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.menu a:hover,
+.menu a:focus-visible {
+  background: #eef3f9;
+}
+
+.menu a::before {
+  content: "";
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #757575;
+  border-radius: 50%;
+}
+
+.menu a.selected::before {
+  border-color: #2166ac;
+  background: radial-gradient(circle, #2166ac 0 5px, transparent 5.5px);
+}
+
+.about {
+  margin: 8px 0;
+  color: #424242;
+  font-size: 14px;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+}
+
+.about a {
+  color: #2166ac;
+}
+
+/* min-width: 0 lets the column shrink below the charts' configured width. */
+.content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.card {
+  padding: 16px;
+  background: #ffffff;
+  border-radius: 4px;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.2), 0 2px 2px rgba(0, 0, 0, 0.14);
+}
+
+.tiles {
+  display: flex;
+  gap: 32px;
+}
+
+.tile {
+  flex: 1;
+  min-width: 0;
+}
+
+.tile-value {
+  margin: 8px 0;
+  color: #b2182b;
+  font-size: 34px;
+  font-weight: 700;
+}
+
+.tile-note {
+  color: #757575;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}

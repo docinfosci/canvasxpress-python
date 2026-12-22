@@ -10,10 +10,11 @@ browser window is captured, and the capture is compared with an approved
 | `streamlit/` | Streamlit | `streamlit run app.py` (and `app_columns.py`) on a free local port |
 | `dash/` | Plotly Dash | `python app.py` (and `app_columns.py`) on a free local port |
 | `shiny/` | Shiny for Python | `shiny run app.py` (and `app_columns.py`) on a free local port |
+| `nicegui/` | NiceGUI | `python app.py` (and `app_columns.py`) on a free local port |
 | `jupyter/` | Jupyter | Notebooks executed headlessly (nbclient) and exported to HTML |
 | `rstudio/` | RStudio (`CXHtml`) | The page `CXHtml.render(output_file=...)` saves, opened from disk |
 
-The charts come from `charts.py`. Streamlit, Dash, Shiny and Jupyter each draw
+The charts come from `charts.py`. Streamlit, Dash, Shiny, NiceGUI and Jupyter each draw
 two layouts:
 
 - Stacked (`app.py`, or the first notebook): a bar chart at its configured
@@ -22,7 +23,8 @@ two layouts:
   chart that did not ask for it.
 - Columns (`app_columns.py`, or the second notebook): two charts side by side in
   the framework's own columns (`st.columns`, a flex row in Dash,
-  `ui.layout_columns` in Shiny, `CXNoteBook(...).render(columns=2)` in Jupyter),
+  `ui.layout_columns` in Shiny, a two-column `ui.grid` in NiceGUI,
+  `CXNoteBook(...).render(columns=2)` in Jupyter),
   each with `fill_to_width`, so each follows the width of its column.
 
 The RStudio page is already two charts side by side (`CXHtml.render(columns=2)`),
@@ -93,10 +95,27 @@ libraries on the build image, and network access to the CanvasXpress CDN. They
 load the latest CanvasXpress release, so a new release can change a capture with
 nothing changed in this repository.
 
+## Chart placement tests
+
+`placement/test_chart_placement.py` has no canon. It drives
+`window.canvasxpress.placeChart()` (`canvasxpress/render/resources/canvasxpress-place.js`)
+in the same headless Chromium and checks what it is for:
+
+- charts with the same `render_to` in two outputs, as in a notebook, each keep
+  their own chart, and a re-rendered output keeps its ID;
+- a chart whose ID another element already has, as with a Shiny output named
+  like its chart, is drawn under a unique ID, and replaced charts are released;
+- charts swapped in by htmx (inner and outer swaps, with swap and settle
+  delays) are drawn after htmx settles, at full size;
+- every library mode exposes the chart as the global `chart_<id>`.
+
+htmx loads from its CDN, like CanvasXpress.
+
 ## Requirements
 
-The tests need the `dev` extra, which includes Playwright and scikit-image, and
-Playwright's Chromium:
+The tests need the `dev` extra, which includes Playwright, Pillow and numpy
+(the images are compared with Pillow and numpy alone), and Playwright's
+Chromium:
 
 ```shell
 python -m playwright install chromium            # Windows and macOS
@@ -104,6 +123,6 @@ python -m playwright install --with-deps chromium  # Linux, with system librarie
 ```
 
 The setup scripts and `build_local.sh` install Chromium. Without Playwright or
-scikit-image (as on Python 3.15, see `pyproject.toml`) the tests skip; with
+Pillow the tests skip; with
 Playwright but no Chromium they fail with these instructions. The charts load
 CanvasXpress from its CDN, so the tests need network access.

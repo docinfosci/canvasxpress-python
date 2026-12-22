@@ -1,16 +1,21 @@
+import json
 import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 
+import canvasxpress.render.image as image
 from canvasxpress.canvas import CanvasXpress
+from canvasxpress.render.context import temp_directory
 from canvasxpress.render.image import (
     PNG_IMAGE,
     SVG_IMAGE,
     CXImage,
+    CXImageExportUnavailable,
     get_nodejs_path,
     install_cx_in_nodejs,
+    node_directory,
     nodejs_modules_path,
     render_html_as_image,
 )
@@ -121,7 +126,11 @@ cx_example = CanvasXpress(
 )
 
 
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
 def test_cx_converst_to_image_base64():
+    # Renders for real where Node.js is available, and otherwise produces no images.
     image_renderer = CXImage(cx_example)
     results = image_renderer.render(format=[PNG_IMAGE, SVG_IMAGE])
     for result in results:
@@ -141,77 +150,191 @@ def test_cx_converst_to_image_base64():
 #     assert images_found[0]["id"] == "area1"
 
 
-class TestInstallCxInNodejs:
-    def test_already_available(self):
-        with patch("canvasxpress.render.image.subprocess.run") as mock_run:
-            mock_run.return_value = MagicMock(returncode=0)
-            install_cx_in_nodejs()
-        assert mock_run.call_count == 1
-        assert mock_run.call_args[0][0] == ["npm", "ls", "canvasxpress-cli"]
-
-    def test_installs_when_missing(self):
-        with patch("canvasxpress.render.image.subprocess.run") as mock_run:
-            mock_run.side_effect = [MagicMock(returncode=1), MagicMock(returncode=0)]
-            install_cx_in_nodejs()
-        assert mock_run.call_count == 2
-        assert mock_run.call_args[0][0] == ["npm", "install", "canvasxpress-cli", "--save"]
-
-    def test_raises_when_install_fails(self):
-        failed_install = MagicMock(returncode=2)
-        failed_install.stderr = b"npm error boom"
-        with patch("canvasxpress.render.image.subprocess.run") as mock_run:
-            mock_run.side_effect = [MagicMock(returncode=1), failed_install]
-            with pytest.raises(RuntimeError, match="Cannot install canvasxpress"):
-                install_cx_in_nodejs()
-
-    def test_raises_on_timeout(self):
-        with patch("canvasxpress.render.image.subprocess.run") as mock_run:
-            mock_run.side_effect = subprocess.TimeoutExpired("npm", 60)
-            with pytest.raises(RuntimeError, match="Cannot interact with Node"):
-                install_cx_in_nodejs()
+NPM = str(Path("C:/Program Files/nodejs/npm.cmd"))
+NODE = str(Path("C:/Program Files/nodejs/node.exe"))
 
 
-class TestNodejsModulesPath:
-    def test_found_in_cwd(self, tmp_path, monkeypatch):
-        (tmp_path / "node_modules").mkdir()
+def fake_which(name):
+    return {"npm": NPM, "node": NODE}.get(name)
+
+
+@pytest.fixture
+def work_dir(tmp_path, monkeypatch):
+    """Points the package working directory at a temporary folder."""
+    work = tmp_path / "canvasxpress-python-user"
+    work.mkdir()
+    monkeypatch.setattr(image, "temp_directory", lambda: work)
+    monkeypatch.setattr(image, "CX_NODEJS_PATH", None)
+    return work
+
+
+def fake_npm_install(command, cwd, **kwargs):
+    """Simulates npm and Playwright installs by creating the CLI script."""
+    if command[1] == "install":
+        script = Path(cwd) / "node_modules" / "canvasxpress-cli" / "bin"
+        script.mkdir(parents=True)
+        (script / "canvasxpress").write_text("require('../')()")
+    return MagicMock(returncode=0, stdout=b"")
+
+
+def install_cli(directory):
+    script = directory / "node_modules" / "canvasxpress-cli" / "bin" / "canvasxpress"
+    script.parent.mkdir(parents=True)
+    script.write_text("require('../')()")
+    return script
+
+
+class TestNodeDirectory:
+    def test_under_temp_directory(self, work_dir):
+        assert node_directory() == work_dir / "node"
+
+    def test_real_location_is_not_cwd(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
-        with patch("canvasxpress.render.image.install_cx_in_nodejs"):
-            assert nodejs_modules_path() == tmp_path / "node_modules"
+        directory = node_directory()
+        assert directory.parent == temp_directory()
+        assert tmp_path not in directory.parents
 
-    def test_found_upward(self, tmp_path, monkeypatch):
-        (tmp_path / "node_modules").mkdir()
-        cwd = tmp_path / "a" / "b"
-        cwd.mkdir(parents=True)
+
+class TestInstallCxInNodejs:
+    def test_already_installed(self, work_dir):
+        install_cli(work_dir / "node")
+        with patch("canvasxpress.render.image.subprocess.run") as mock_run:
+            assert install_cx_in_nodejs() == work_dir / "node"
+        mock_run.assert_not_called()
+
+    def test_installs_into_working_folder_not_cwd(
+        self, work_dir, tmp_path, monkeypatch
+    ):
+        cwd = tmp_path / "project"
+        cwd.mkdir()
         monkeypatch.chdir(cwd)
-        with patch("canvasxpress.render.image.install_cx_in_nodejs"):
-            assert nodejs_modules_path() == tmp_path / "node_modules"
+        with patch("canvasxpress.render.image.shutil.which", side_effect=fake_which):
+            with patch(
+                "canvasxpress.render.image.subprocess.run",
+                side_effect=fake_npm_install,
+            ) as mock_run:
+                directory = install_cx_in_nodejs()
+
+        assert directory == work_dir / "node"
+        assert (directory / "package.json").exists()
+        assert (
+            directory / "node_modules" / "canvasxpress-cli" / "bin" / "canvasxpress"
+        ).exists()
+        assert list(cwd.iterdir()) == []
+        assert [p.name for p in work_dir.iterdir()] == ["node"]
+
+        command = mock_run.call_args_list[0][0][0]
+        assert isinstance(command, list)
+        assert command[:3] == [NPM, "install", "canvasxpress-cli"]
+        staging = Path(mock_run.call_args_list[0][1]["cwd"])
+        assert staging.parent == work_dir
+        assert command[command.index("--prefix") + 1] == str(staging)
+        for call in mock_run.call_args_list:
+            assert not call[1].get("shell", False)
+
+    def test_installs_playwright_chromium_when_present(self, work_dir):
+        def npm_with_playwright(command, cwd, **kwargs):
+            if command[0] == NPM:
+                fake_npm_install(command, cwd)
+                (Path(cwd) / "node_modules" / "playwright").mkdir()
+                (Path(cwd) / "node_modules" / "playwright" / "cli.js").write_text("")
+            return MagicMock(returncode=0, stdout=b"")
+
+        with patch("canvasxpress.render.image.shutil.which", side_effect=fake_which):
+            with patch(
+                "canvasxpress.render.image.subprocess.run",
+                side_effect=npm_with_playwright,
+            ) as mock_run:
+                install_cx_in_nodejs()
+
+        command = mock_run.call_args_list[1][0][0]
+        assert command[0] == NODE
+        assert command[1].endswith("cli.js")
+        assert command[2:] == ["install", "chromium"]
+
+    def test_missing_npm_raises(self, work_dir):
+        with patch("canvasxpress.render.image.shutil.which", return_value=None):
+            with patch("canvasxpress.render.image.subprocess.run") as mock_run:
+                with pytest.raises(CXImageExportUnavailable, match="npm"):
+                    install_cx_in_nodejs()
+        mock_run.assert_not_called()
+
+    def test_raises_and_cleans_up_when_install_fails(self, work_dir):
+        with patch("canvasxpress.render.image.shutil.which", side_effect=fake_which):
+            with patch("canvasxpress.render.image.subprocess.run") as mock_run:
+                mock_run.return_value = MagicMock(returncode=2, stdout=b"npm boom")
+                with pytest.raises(CXImageExportUnavailable, match="npm boom"):
+                    install_cx_in_nodejs()
+        assert list(work_dir.iterdir()) == []
+
+    def test_raises_on_timeout(self, work_dir):
+        with patch("canvasxpress.render.image.shutil.which", side_effect=fake_which):
+            with patch("canvasxpress.render.image.subprocess.run") as mock_run:
+                mock_run.side_effect = subprocess.TimeoutExpired("npm", 60)
+                with pytest.raises(
+                    CXImageExportUnavailable, match="Cannot interact with Node"
+                ):
+                    install_cx_in_nodejs()
+        assert list(work_dir.iterdir()) == []
+
+    def test_replaces_unfinished_installation(self, work_dir):
+        (work_dir / "node").mkdir()
+        (work_dir / "node" / "leftover").write_text("")
+        with patch("canvasxpress.render.image.shutil.which", side_effect=fake_which):
+            with patch(
+                "canvasxpress.render.image.subprocess.run",
+                side_effect=fake_npm_install,
+            ):
+                directory = install_cx_in_nodejs()
+        assert not (directory / "leftover").exists()
+        assert (directory / "package.json").exists()
+
+    def test_keeps_installation_of_a_concurrent_process(self, work_dir, monkeypatch):
+        rename = Path.rename
+
+        def racing_rename(self, target):
+            # Another process finishes first, just before this one renames.
+            install_cli(Path(target))
+            raise OSError("exists")
+
+        monkeypatch.setattr(Path, "rename", racing_rename)
+        with patch("canvasxpress.render.image.shutil.which", side_effect=fake_which):
+            with patch(
+                "canvasxpress.render.image.subprocess.run",
+                side_effect=fake_npm_install,
+            ):
+                directory = install_cx_in_nodejs()
+        monkeypatch.setattr(Path, "rename", rename)
+
+        assert directory == work_dir / "node"
+        assert [p.name for p in work_dir.iterdir()] == ["node"]
 
 
 class TestGetNodejsPath:
-    def test_builds_path_from_modules_path(self, tmp_path, monkeypatch):
-        import canvasxpress.render.image as image
+    def test_builds_path_from_modules_path(self, work_dir):
+        script = install_cli(work_dir / "node")
+        assert nodejs_modules_path() == work_dir / "node" / "node_modules"
+        assert get_nodejs_path() == script
 
-        monkeypatch.setattr(image, "CX_NODEJS_PATH", None)
-        with patch(
-            "canvasxpress.render.image.nodejs_modules_path",
-            return_value=tmp_path / "node_modules",
-        ):
-            assert (
-                get_nodejs_path()
-                == tmp_path / "node_modules" / "canvasxpress-cli" / "bin" / "canvasxpress"
-            )
-
-    def test_memoized(self, tmp_path, monkeypatch):
-        import canvasxpress.render.image as image
-
-        monkeypatch.setattr(image, "CX_NODEJS_PATH", None)
-        with patch(
-            "canvasxpress.render.image.nodejs_modules_path",
-            return_value=tmp_path / "node_modules",
-        ):
-            first = get_nodejs_path()
-        second = get_nodejs_path()
+    def test_memoized(self, work_dir):
+        install_cli(work_dir / "node")
+        first = get_nodejs_path()
+        with patch("canvasxpress.render.image.nodejs_modules_path") as modules:
+            second = get_nodejs_path()
+        modules.assert_not_called()
         assert first == second
+
+
+def fake_cli(file_names):
+    """Simulates the CLI by writing the named files into its -o folder."""
+
+    def run(command, **kwargs):
+        output = Path(command[command.index("-o") + 1])
+        for name in file_names:
+            (output / name).write_bytes(b"fake " + name.encode())
+        return MagicMock(returncode=0, stdout=b"")
+
+    return run
 
 
 class TestRenderHtmlAsImage:
@@ -227,59 +350,69 @@ class TestRenderHtmlAsImage:
         with pytest.raises(ValueError, match="format must be one of"):
             render_html_as_image("http://example.com", format="gif")
 
-    def test_success(self, tmp_path, monkeypatch):
-        chart_path = tmp_path / "chart.png"
-        chart_path.write_bytes(b"fake png")
-        monkeypatch.setattr(
-            "canvasxpress.render.image.temp_directory", lambda: tmp_path
-        )
-        monkeypatch.setattr(
-            "canvasxpress.render.image.get_nodejs_path", lambda: Path("/fake/canvasxpress")
-        )
-
-        with patch("canvasxpress.render.image.subprocess.run") as mock_run:
-            mock_run.return_value = MagicMock(returncode=0)
-            images = render_html_as_image("http://example.com", width=100, height=200)
+    def test_success(self, work_dir):
+        script = install_cli(work_dir / "node")
+        with patch("canvasxpress.render.image.shutil.which", side_effect=fake_which):
+            with patch(
+                "canvasxpress.render.image.subprocess.run",
+                side_effect=fake_cli(["chart.png"]),
+            ) as mock_run:
+                images = render_html_as_image(
+                    "http://example.com/a b.html", width=100, height=200
+                )
 
         assert len(images) == 1
         assert images[0]["id"] == "chart"
-        assert images[0]["image"]["binary"] == b"fake png"
+        assert images[0]["image"]["binary"] == b"fake chart.png"
         assert images[0]["image"]["format"] == PNG_IMAGE
+
         command = mock_run.call_args[0][0]
-        assert "-x 100" in command
-        assert "-y 200" in command
-        assert "http://example.com" in command
-        assert not chart_path.exists()
-
-    def test_list_format(self, tmp_path, monkeypatch):
-        chart_path = tmp_path / "chart.svg"
-        chart_path.write_bytes(b"fake svg")
-        monkeypatch.setattr(
-            "canvasxpress.render.image.temp_directory", lambda: tmp_path
+        assert isinstance(command, list)
+        assert command[:3] == [NODE, str(script), PNG_IMAGE]
+        assert command[3:9] == [
+            "-x",
+            "100",
+            "-y",
+            "200",
+            "-i",
+            "http://example.com/a b.html",
+        ]
+        assert not mock_run.call_args[1].get("shell", False)
+        assert mock_run.call_args[1]["cwd"] == str(work_dir / "node")
+        assert mock_run.call_args[1]["env"]["NODE_PATH"] == str(
+            work_dir / "node" / "node_modules"
         )
-        monkeypatch.setattr(
-            "canvasxpress.render.image.get_nodejs_path", lambda: Path("/fake/canvasxpress")
-        )
+        # The output folder is under the working directory and is removed.
+        output = Path(command[command.index("-o") + 1])
+        assert output.parent == work_dir
+        assert not output.exists()
 
-        with patch("canvasxpress.render.image.subprocess.run") as mock_run:
-            mock_run.return_value = MagicMock(returncode=0)
-            images = render_html_as_image("http://example.com", format=[SVG_IMAGE])
+    def test_list_format(self, work_dir):
+        install_cli(work_dir / "node")
+        with patch("canvasxpress.render.image.shutil.which", side_effect=fake_which):
+            with patch(
+                "canvasxpress.render.image.subprocess.run",
+                side_effect=fake_cli(["chart.svg"]),
+            ):
+                images = render_html_as_image("http://example.com", format=[SVG_IMAGE])
 
         assert len(images) == 1
         assert images[0]["image"]["format"] == SVG_IMAGE
 
-    def test_timeout_returns_empty(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(
-            "canvasxpress.render.image.temp_directory", lambda: tmp_path
-        )
-        monkeypatch.setattr(
-            "canvasxpress.render.image.get_nodejs_path", lambda: Path("/fake/canvasxpress")
-        )
+    def test_timeout_returns_empty(self, work_dir):
+        install_cli(work_dir / "node")
+        with patch("canvasxpress.render.image.shutil.which", side_effect=fake_which):
+            with patch("canvasxpress.render.image.subprocess.run") as mock_run:
+                mock_run.side_effect = subprocess.TimeoutExpired("canvasxpress", 60)
+                images = render_html_as_image("http://example.com")
 
-        with patch("canvasxpress.render.image.subprocess.run") as mock_run:
-            mock_run.side_effect = subprocess.TimeoutExpired("canvasxpress", 60)
-            images = render_html_as_image("http://example.com")
+        assert images == []
+        assert [p.name for p in work_dir.iterdir()] == ["node"]
 
+    def test_missing_node_warns_and_returns_empty(self, work_dir):
+        with patch("canvasxpress.render.image.shutil.which", return_value=None):
+            with pytest.warns(RuntimeWarning, match="not found on the PATH"):
+                images = render_html_as_image("http://example.com")
         assert images == []
 
 
@@ -289,39 +422,54 @@ class TestCXImageRender:
         with pytest.raises(ValueError, match="format must be one of"):
             image_renderer.render(format="gif")
 
-    def test_success(self, tmp_path, monkeypatch):
-        image_path = tmp_path / "area2.png"
-        image_path.write_bytes(b"fake png")
-        monkeypatch.setattr(
-            "canvasxpress.render.image.temp_directory", lambda: tmp_path
-        )
-        monkeypatch.setattr(
-            "canvasxpress.render.image.get_nodejs_path", lambda: Path("/fake/canvasxpress")
-        )
-
+    def test_success(self, work_dir, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        install_cli(work_dir / "node")
         image_renderer = CXImage(cx_example)
-        with patch("canvasxpress.render.image.subprocess.run") as mock_run:
-            mock_run.return_value = MagicMock(returncode=0)
-            results = image_renderer.render()
+        with patch("canvasxpress.render.image.shutil.which", side_effect=fake_which):
+            with patch(
+                "canvasxpress.render.image.subprocess.run",
+                side_effect=fake_cli(["area2.png"]),
+            ) as mock_run:
+                results = image_renderer.render()
 
         assert len(results) == 1
         assert results[0]["id"] == "area2"
-        assert results[0]["image"]["binary"] == b"fake png"
+        assert results[0]["image"]["binary"] == b"fake area2.png"
         assert results[0]["image"]["format"] == PNG_IMAGE
-        assert "-d " in mock_run.call_args[0][0]
-        assert not image_path.exists()
 
-    def test_nonzero_returncode_returns_empty(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(
-            "canvasxpress.render.image.temp_directory", lambda: tmp_path
-        )
-        monkeypatch.setattr(
-            "canvasxpress.render.image.get_nodejs_path", lambda: Path("/fake/canvasxpress")
-        )
+        command = mock_run.call_args[0][0]
+        assert isinstance(command, list)
+        assert command[0] == NODE
+        # The data and config are passed as whole arguments, without shell quoting.
+        data = json.loads(command[command.index("-d") + 1])
+        assert data["y"]["vars"][0] == "<5"
+        config = json.loads(command[command.index("-c") + 1])
+        assert config["graphType"] == "Area"
+        assert not mock_run.call_args[1].get("shell", False)
+        assert [p.name for p in work_dir.iterdir()] == ["node"]
+        assert [p.name for p in tmp_path.iterdir()] == ["canvasxpress-python-user"]
 
+    def test_nonzero_returncode_returns_empty(self, work_dir):
+        install_cli(work_dir / "node")
         image_renderer = CXImage(cx_example)
-        with patch("canvasxpress.render.image.subprocess.run") as mock_run:
-            mock_run.return_value = MagicMock(returncode=1)
-            results = image_renderer.render()
+        with patch("canvasxpress.render.image.shutil.which", side_effect=fake_which):
+            with patch("canvasxpress.render.image.subprocess.run") as mock_run:
+                mock_run.return_value = MagicMock(returncode=1, stdout=b"")
+                results = image_renderer.render()
 
         assert results == []
+
+    def test_missing_node_warns_and_returns_empty(self, work_dir):
+        image_renderer = CXImage(cx_example)
+        with patch("canvasxpress.render.image.shutil.which", return_value=None):
+            with patch("canvasxpress.render.image.subprocess.run") as mock_run:
+                with patch("canvasxpress.render.image.CXJSON") as mock_json:
+                    with pytest.warns(RuntimeWarning, match="Install Node.js"):
+                        results = image_renderer.render()
+
+        assert results == []
+        mock_run.assert_not_called()
+        # The reproducible JSON detects the platform, which runs programs such
+        # as xdg-mime on Linux; none of it is needed without Node.js.
+        mock_json.assert_not_called()

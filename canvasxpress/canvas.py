@@ -232,6 +232,10 @@ class CanvasXpress(CXHtmlConvertable):
         or React components. See the CDN page for CanvasXpress to identify
         the versions available: https://cdnjs.com/libraries/canvasXpress.
 
+        The edition selects a version of the default CDN library and
+        stylesheet. A custom URL set with `set_js_library_url()` or
+        `set_css_library_url()` is used as given instead.
+
         Args:
             value: `Union[str, None]` The CDN version, such as `38.1`, or
                 None if the latest version is preferred.
@@ -247,20 +251,21 @@ class CanvasXpress(CXHtmlConvertable):
         either a version number, such as for cdnjs, or a fully qualified URL
         to the CanvasXpress library.
 
-        Returns:
-            `str`: The Javascript CDN version used.
-        """
-        candidate_url = cls.__js_url
-        if cls.__cdn_edition is not None:
-            candidate_url = _DEFAULT_VERSIONED_JS_URL.replace(
-                "@cx_version@", cls.__cdn_edition
-            )
+        A custom URL set with `set_js_library_url()` takes precedence over a
+        CDN edition set with `set_cdn_edition()`.
 
-        return candidate_url
+        Returns:
+            `str`: The URL of the Javascript library.
+        """
+        if cls.__js_url == _DEFAULT_JS_URL and cls.__cdn_edition is not None:
+            return _DEFAULT_VERSIONED_JS_URL.replace("@cx_version@", cls.__cdn_edition)
+
+        return cls.__js_url
 
     @classmethod
     def set_js_library_url(cls, value) -> None:
-        """Sets the non-versioned URL to use for the CanvasXpress library.
+        """Sets the URL to use for the CanvasXpress library. A custom URL is
+        used as given, whatever the edition set with `set_cdn_edition()`.
 
         Args:
             value: The HTTP(S) URL providing the JS library.
@@ -276,23 +281,25 @@ class CanvasXpress(CXHtmlConvertable):
         either a version number, such as for cdncss, or a fully qualified URL
         to the CanvasXpress library.
 
-        Returns:
-            `str`: The Javascript CDN version used.
-        """
-        candidate_url = cls.__css_url
-        if cls.__cdn_edition is not None:
-            candidate_url = _DEFAULT_VERSIONED_CSS_URL.replace(
-                "@cx_version@", cls.__cdn_edition
-            )
+        A custom URL set with `set_css_library_url()` takes precedence over a
+        CDN edition set with `set_cdn_edition()`.
 
-        return candidate_url
+        Returns:
+            `str`: The URL of the stylesheet.
+        """
+        if cls.__css_url == _DEFAULT_CSS_URL and cls.__cdn_edition is not None:
+            return _DEFAULT_VERSIONED_CSS_URL.replace("@cx_version@", cls.__cdn_edition)
+
+        return cls.__css_url
 
     @classmethod
     def set_css_library_url(cls, value) -> None:
-        """Sets the non-versioned URL to use for the CanvasXpress library.
+        """Sets the URL to use for the CanvasXpress stylesheet. A custom URL is
+        used as given, whatever the edition set with `set_cdn_edition()`.
 
         Args:
-            value: The HTTP(S) URL providing the JS library.
+            value: The HTTP(S) URL providing the stylesheet, or None for the
+                default.
         """
         cls.__css_url = _DEFAULT_CSS_URL if value is None else str(value)
 

@@ -1,6 +1,6 @@
 ---
 name: canvasxpress_charts
-description: Generate production-ready CanvasXpress Python charts. Supports creating charts from scratch with DataFrame or XYZ data, converting DataFrames to XYZ for metadata enhancement, translating Plotly or Matplotlib code to CanvasXpress equivalents, rendering to any framework (Jupyter, Dash, Shiny, Streamlit, Flask, browser), and exporting to images or JSON. Use when creating data visualizations, charts, or converting from Plotly/Matplotlib.
+description: Generate production-ready CanvasXpress Python charts. Supports creating charts from scratch with DataFrame or XYZ data, converting DataFrames to XYZ for metadata enhancement, translating Plotly or Matplotlib code to CanvasXpress equivalents, rendering to any framework (Jupyter, Dash, Shiny, Streamlit, NiceGUI, Flask, browser), and exporting to images or JSON. Use when creating data visualizations, charts, or converting from Plotly/Matplotlib.
 ---
 
 ## Trigger Keywords
@@ -158,6 +158,7 @@ For detailed framework-specific guidance, see the subskill files:
 | Jupyter | `jupyter_skill.md` | Widgets, caching, annotations, events, multiple charts, `canvasxpress_notebooks` skill integration |
 | Dash | `dash_skill.md` | `graph(cx)` as a Dash component (never `dcc.Graph`), callbacks, layouts, tabs, browser events, broadcasting, export, unique IDs |
 | Shiny | `shiny_skill.md` | Reactive effects, sidebar, events, export, `@render.ui` decorator |
+| NiceGUI | `nicegui_skill.md` | NiceGUI edition per Python (2.24 on 3.8 to 4.x on 3.11+), `graph(cx)` in page functions, updating via `element.canvas`, header/drawer layouts, grids, browser events, broadcasting, export |
 | Flask/FastAPI | `flask_skill.md` | Templates, HTMLResponse, API endpoints, `render_to_html_parts()`, unique chart IDs |
 
 **Workflow:** When a user requests a specific framework, load the corresponding framework subskill for detailed guidance on prerequisites, rendering patterns, and best practices.
@@ -178,7 +179,7 @@ For detailed framework-specific guidance, see the subskill files:
 3. **Ask clarifying questions:**
    - "What data source should I use? (existing DataFrame, XYZ dict, or sample data?)"
    - "Would you like me to convert your DataFrame to XYZ for manual metadata enhancement?"
-   - "What rendering context? (Jupyter, Dash, Shiny, Streamlit, Flask, or browser)"
+   - "What rendering context? (Jupyter, Dash, Shiny, Streamlit, NiceGUI, Flask, or browser)"
    - "Any specific styling preferences? (colors, theme, dimensions)"
    - "Do you need multi-chart coordination? (broadcasting, DOE dashboard)"
    - "Do you need highlighting/storytelling features? (declarative highlight, selection)"
@@ -197,7 +198,7 @@ For detailed framework-specific guidance, see the subskill files:
   use `graph(cx, fill_to_width=True)`, and add `fill_to_height=True` to follow the container's height too. Both are
   off by default; a dimension that is not filled keeps its configured size. `fill_to_height` only has an effect in a
   container whose height is set by the layout (the browser window, `st.container(height=...)`, a fixed-height Dash
-  element, a fillable Shiny card), not one that sizes to its content such as a notebook output. These are
+  element, a fillable Shiny card, a NiceGUI card with a set height), not one that sizes to its content such as a notebook output. These are
   canvasxpress-python features for live frameworks, separate from the CanvasXpress `resizable` config.
 - Always include a descriptive title
 - Use appropriate color schemes for the data type

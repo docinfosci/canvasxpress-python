@@ -32,6 +32,36 @@ def test_css_library_url():
     assert CanvasXpress.css_library_url() == _DEFAULT_CSS_URL
 
 
+def test_cdn_edition_selects_a_default_cdn_version():
+    try:
+        CanvasXpress.set_cdn_edition("48.3")
+        assert CanvasXpress.js_library_url() == (
+            "https://cdnjs.cloudflare.com/ajax/libs/canvasXpress/48.3/canvasXpress.min.js"
+        )
+        assert CanvasXpress.css_library_url() == (
+            "https://cdnjs.cloudflare.com/ajax/libs/canvasXpress/48.3/canvasXpress.css"
+        )
+    finally:
+        CanvasXpress.set_cdn_edition(None)
+
+
+def test_custom_urls_take_precedence_over_cdn_edition():
+    try:
+        CanvasXpress.set_cdn_edition("48.3")
+        CanvasXpress.set_js_library_url("http://localhost:8080/js")
+        CanvasXpress.set_css_library_url("http://localhost:8080/css")
+        assert CanvasXpress.js_library_url() == "http://localhost:8080/js"
+        assert CanvasXpress.css_library_url() == "http://localhost:8080/css"
+
+        # Clearing a custom URL brings the edition back into effect.
+        CanvasXpress.set_js_library_url(None)
+        assert "/48.3/" in CanvasXpress.js_library_url()
+    finally:
+        CanvasXpress.set_cdn_edition(None)
+        CanvasXpress.set_js_library_url(None)
+        CanvasXpress.set_css_library_url(None)
+
+
 def test_CanvasXpress_init():
     subject: CanvasXpress = CanvasXpress(render_to="this_is_a_test")
     assert subject.render_to == "this_is_a_test"

@@ -14,6 +14,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional
 
+import psutil
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 STARTUP_TIMEOUT_S = 120
@@ -75,6 +77,9 @@ def running_app(
         part for part in [str(REPO_ROOT), server_env.get("PYTHONPATH", "")] if part
     )
     server_env["PYTHONUNBUFFERED"] = "1"
+    # The server is an app, not a test: NiceGUI treats this variable as pytest
+    # running it and switches to its own screen-test mode.
+    server_env.pop("PYTEST_CURRENT_TEST", None)
     server_env.update(env or {})
 
     base_url = f"http://127.0.0.1:{port}"
@@ -98,12 +103,45 @@ def running_app(
             yield base_url
 
         finally:
-            process.terminate()
-            try:
-                process.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=15)
+            stop_process_tree(process.pid)
+            process.wait(timeout=15)
+
+
+def stop_process_tree(pid: int, timeout: float = 15) -> None:
+    """
+    Stops a process and every process it started, killing any that do not exit in time.
+
+    Stopping only the direct process can leave servers it started running: Windows
+    does not end a process's children with it, and some frameworks serve from a
+    child process. The children are listed before anything is stopped, because a
+    child whose parent has exited can no longer be found through it.
+
+    Args:
+        pid: The process to stop.
+        timeout: Seconds to wait for the processes to exit after asking, and again
+            after killing.
+    """
+    try:
+        parent = psutil.Process(pid)
+    except psutil.NoSuchProcess:
+        return
+    try:
+        processes = parent.children(recursive=True) + [parent]
+    except psutil.NoSuchProcess:
+        processes = [parent]
+
+    for proc in processes:
+        try:
+            proc.terminate()
+        except psutil.NoSuchProcess:
+            pass
+    _, alive = psutil.wait_procs(processes, timeout=timeout)
+    for proc in alive:
+        try:
+            proc.kill()
+        except psutil.NoSuchProcess:
+            pass
+    psutil.wait_procs(alive, timeout=timeout)
 
 
 def python_command(*args: str) -> List[str]:

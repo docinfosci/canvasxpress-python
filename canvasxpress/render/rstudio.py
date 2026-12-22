@@ -1,8 +1,8 @@
+import logging
+import sys
+import warnings
 from pathlib import Path
 from typing import Any, List, Optional, Union
-
-from bs4 import BeautifulSoup
-from IPython.display import HTML
 
 from canvasxpress.canvas import CanvasXpress
 from canvasxpress.render.base import CXRenderable
@@ -13,6 +13,89 @@ from canvasxpress.render.context import (
     CXLibraryAssets,
     write_html_file,
 )
+
+# This module imports only the package itself, so that `graph()` can show charts
+# in the RStudio viewer without Shiny or IPython installed. IPython and
+# BeautifulSoup, which only `CXHtml` needs, are imported where they are used.
+
+
+def reticulate_r() -> Optional[Any]:
+    """
+    Provides reticulate's `r` object when Python is run by R through reticulate,
+    as it is in RStudio: reticulate places it in the `__main__` module, and it
+    calls R functions in the R session that runs Python.
+
+    Returns:
+        The `r` object, or None when Python is not run by reticulate or the
+        script has replaced `r` with something else.
+    """
+    if "rpytools" not in sys.modules:
+        return None
+
+    r = getattr(sys.modules.get("__main__"), "r", None)
+    if r is None or type(r).__name__ != "R":
+        return None
+
+    return r
+
+
+def show_in_rstudio_viewer(
+    canvas: CanvasXpress,
+    fill_to_width: bool = False,
+    fill_to_height: bool = False,
+) -> None:
+    """
+    Shows a chart in the RStudio viewer pane: writes it to an HTML page in the R
+    session's temporary folder, which is where the viewer shows pages from, and
+    opens it with `rstudioapi::viewer()`. This is what `graph()` does when
+    Python runs in RStudio.
+
+    R is called through reticulate when it runs Python, as RStudio does. rpy2 is
+    used otherwise; it is not used under reticulate, as in the RStudio window it
+    cannot start the subprocess it asks R for its settings with.
+
+    Args:
+        canvas: The CanvasXpress object to show.
+        fill_to_width: True to have the chart take the width of the viewer pane
+            and follow it as it changes. Default is False.
+        fill_to_height: True to have the chart take the height of the viewer
+            pane and follow it as it changes. Default is False.
+
+    Raises:
+        RuntimeError: If Python is not run by reticulate and rpy2 is not
+            available.
+    """
+    page = CXHtmlDocument(
+        canvas, fill_to_width=fill_to_width, fill_to_height=fill_to_height
+    ).page()
+
+    r = reticulate_r()
+    if r is not None:
+        path = str(r.tempfile(fileext=".html"))
+        Path(path).write_text(page, encoding="utf-8")
+        r.eval(r.parse(text="rstudioapi::viewer"))(path)
+        return
+
+    try:
+        warnings.filterwarnings("ignore")
+        logging.getLogger("rpy2.rinterface_lib.embedded").setLevel(logging.ERROR)
+
+        from rpy2 import robjects
+
+    except Exception as e:
+        raise RuntimeError(
+            "The RStudio viewer needs Python to be run by R through reticulate, as"
+            " RStudio does, or else rpy2: pip install rpy2"
+        ) from e
+
+    robjects.globalenv["html"] = page
+    robjects.r(
+        """
+        tf <- tempfile(fileext = ".html")
+        writeLines(html, tf)
+        rstudioapi::viewer(tf)
+        """
+    )
 
 
 class CXHtml(CXRenderable):
@@ -57,6 +140,8 @@ class CXHtml(CXRenderable):
         Returns:
             The formatted HTML code.
         """
+        from bs4 import BeautifulSoup
+
         pretty_code = BeautifulSoup(code, "html.parser").prettify()
         return pretty_code
 
@@ -151,6 +236,8 @@ class CXHtml(CXRenderable):
         Raises:
             RuntimeError: If there is an error creating the output cell.
         """
+        from IPython.display import HTML
+
         debug_output = bool(kwargs.get("debug") or False)
         fill_to_width = bool(kwargs.get("fill_to_width") or False)
         fill_to_height = bool(kwargs.get("fill_to_height") or False)

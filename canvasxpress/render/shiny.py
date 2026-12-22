@@ -1,6 +1,3 @@
-import logging
-import warnings
-
 from shiny import ui
 
 from canvasxpress.canvas import CanvasXpress
@@ -129,30 +126,17 @@ class CXShinyWidget:
 
     def _repr_rstudio_viewer_(self):
         """
-        Renders the object for display in the RStudio viewer.
-
-        This method writes the chart to a temporary HTML page and opens it
-        in the RStudio viewer pane using rpy2.
+        Renders the object for display in the RStudio viewer, see
+        `canvasxpress.render.rstudio.show_in_rstudio_viewer()`, which `graph()`
+        uses and which does not need Shiny.
 
         Raises:
             RuntimeError: If rpy2 is not available.
         """
-        try:
-            warnings.filterwarnings("ignore")
-            logging.getLogger("rpy2.rinterface_lib.embedded").setLevel(logging.ERROR)
+        from canvasxpress.render.rstudio import show_in_rstudio_viewer
 
-            from rpy2 import robjects
-
-        except Exception as e:
-            raise RuntimeError(
-                "The RStudio viewer requires rpy2: pip install canvasxpress[rstudio]"
-            ) from e
-
-        robjects.globalenv["html"] = self._document().page()
-        robjects.r(
-            """
-            tf <- tempfile(fileext = ".html")
-            writeLines(html, tf)
-            rstudioapi::viewer(tf)
-            """
+        show_in_rstudio_viewer(
+            self._canvas,
+            fill_to_width=self._fill_to_width,
+            fill_to_height=self._fill_to_height,
         )

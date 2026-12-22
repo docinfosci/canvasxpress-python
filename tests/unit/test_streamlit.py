@@ -260,3 +260,37 @@ def test_component_js_fills_container_after_creating_chart():
     )
     assert "fillToHeight: data.fill_to_height" in js
     assert "stopFilling(instance)" in js
+
+
+def test_component_declared_again_for_a_new_runtime(monkeypatch):
+    """
+    Streamlit before 1.66 registers a component only with the runtime current
+    when it is declared, and AppTest starts a runtime per test.
+    """
+    declared = []
+
+    def fake_component_v2(name, **kwargs):
+        declared.append(name)
+        return lambda **mount: None
+
+    first, second = object(), object()
+    current = {"manager": first}
+    monkeypatch.setattr(cx_streamlit, "_component_v2", fake_component_v2)
+    monkeypatch.setattr(cx_streamlit, "_component_manager", lambda: current["manager"])
+    monkeypatch.setattr(cx_streamlit, "_cx_component_manager", first)
+    monkeypatch.setattr(cx_streamlit, "_cx_component", "declared at import")
+
+    assert cx_streamlit._active_component() == "declared at import"
+    assert declared == []
+
+    current["manager"] = second
+    component = cx_streamlit._active_component()
+    assert declared == ["canvasxpress_chart"]
+    assert cx_streamlit._active_component() is component
+    assert declared == ["canvasxpress_chart"]
+
+
+def test_component_not_declared_again_outside_a_runtime(monkeypatch):
+    monkeypatch.setattr(cx_streamlit, "_component_manager", lambda: None)
+    monkeypatch.setattr(cx_streamlit, "_cx_component", "declared at import")
+    assert cx_streamlit._active_component() == "declared at import"

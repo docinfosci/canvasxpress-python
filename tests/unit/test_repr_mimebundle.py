@@ -100,7 +100,8 @@ def test_repr_mimebundle_anonymous_chart_has_one_id():
     html = chart._repr_mimebundle_()["text/html"]
 
     canvas_id = re.search(r'<canvas id="([^"]+)"', html).group(1)
-    render_to = re.search(r'"renderTo": "([^"]+)"', html).group(1)
+    # The chart is created through placeChart(), which is given the chart's ID.
+    render_to = re.search(r'placeChart\("([^"]+)"', html).group(1)
 
     assert canvas_id == render_to
 

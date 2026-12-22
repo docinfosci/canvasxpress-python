@@ -27,6 +27,17 @@ FILL_JS: str = (
 """The JavaScript that defines `window.canvasxpress.fillContainer()`, which keeps a
 chart sized to its container for the `fill_to_width` and `fill_to_height` options."""
 
+PLACE_JS: str = (
+    Path(__file__).parent.parent / "resources" / "canvasxpress-place.js"
+).read_text(encoding="utf-8")
+"""The JavaScript that defines `window.canvasxpress.placeChart()`, which creates a
+chart in its layout cell: under a unique ID when another element already has the
+chart's ID, and after an htmx swap has settled."""
+
+TARGET_VARIABLE: str = "__cxTarget"
+"""The JavaScript variable that holds the element ID a chart is drawn under, in
+`CXChartAssets.placed_js`."""
+
 _SCRIPT_END = re.compile(r"</(script)", re.IGNORECASE)
 
 _REFERRER_POLICY: str = "origin-when-cross-origin"
@@ -267,6 +278,7 @@ class CXChartAssets:
         height: int,
         license_url: Optional[str] = None,
         name: Optional[str] = None,
+        placed_js: Optional[str] = None,
     ):
         """
         Initializes a new CXChartAssets object. See `from_canvas()`.
@@ -279,11 +291,15 @@ class CXChartAssets:
             height: The chart height in pixels.
             license_url: The URL of the chart's license script, if any.
             name: The name of the chart for file names. Defaults to target_id.
+            placed_js: The JavaScript that creates the chart under the element ID
+                held by the `TARGET_VARIABLE` variable. Defaults to js, which
+                always uses target_id.
         """
         self.target_id: str = target_id
         self.name: str = name or target_id
         self.canvas: str = canvas
         self.js: str = js
+        self.placed_js: str = js if placed_js is None else placed_js
         self.width: int = width
         self.height: int = height
         self.license_url: Optional[str] = license_url
@@ -310,19 +326,34 @@ class CXChartAssets:
             raise TypeError("cx must be of type CanvasXpress")
 
         # Fix the ID on a copy: an anonymous chart provides a new ID on each access,
-        # and the caller's chart keeps its own ID.
+        # and the caller's chart keeps its own ID. render_to removes characters
+        # that cannot be used, so the ID is read back as set.
         rendered = copy.copy(cx)
         rendered.render_to = cx.render_to if target_id is None else target_id
+        chart_id = rendered.render_to
+
+        # Render once under a placeholder ID, then put the real ID in place: as
+        # is for the canvas and js, and as the TARGET_VARIABLE variable for
+        # placed_js, where the page may draw the chart under another ID.
+        placeholder = f"cxTarget{uuid.uuid4().hex}"
+        rendered.render_to = placeholder
         html_parts = rendered.render_to_html_parts()
+        js = html_parts["cx_js"]
+
+        placed_js = js.replace(f"chart_{placeholder}", f"chart_{chart_id}")
+        for quoted in (f'"{placeholder}"', f"'{placeholder}'"):
+            placed_js = placed_js.replace(quoted, TARGET_VARIABLE)
+        placed_js = placed_js.replace(placeholder, chart_id)
 
         return cls(
-            target_id=rendered.render_to,
-            canvas=html_parts["cx_canvas"],
-            js=html_parts["cx_js"],
+            target_id=chart_id,
+            canvas=html_parts["cx_canvas"].replace(placeholder, chart_id),
+            js=js.replace(placeholder, chart_id),
             width=rendered.width,
             height=rendered.height,
             license_url=cx.license_url if cx.license_available else None,
             name=ANONYMOUS_NAME if cx.anonymous else cx.render_to,
+            placed_js=placed_js,
         )
 
     @classmethod

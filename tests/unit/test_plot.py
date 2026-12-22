@@ -72,10 +72,16 @@ def test_convert_from_reproducible_json_empty():
         convert_from_reproducible_json("")
 
 
-def test_convert_to_image_returns_none_when_no_nodejs():
+def test_convert_to_image_returns_none_when_no_nodejs(tmp_path, monkeypatch):
     """Test that convert_to_image returns None when node.js is not available."""
-    result = convert_to_image(CX_SIMPLE, type="png")
-    assert result is None  # May be None if node.js not available
+    import canvasxpress.render.image as image
+
+    monkeypatch.setattr(image, "temp_directory", lambda: tmp_path)
+    monkeypatch.setattr(image, "CX_NODEJS_PATH", None)
+    with patch("canvasxpress.render.image.shutil.which", return_value=None):
+        with pytest.warns(RuntimeWarning, match="Install Node.js"):
+            result = convert_to_image(CX_SIMPLE, type="png")
+    assert result is None
 
 
 def test_convert_to_image_invalid_type():
@@ -186,13 +192,29 @@ def test_graph_shiny_context():
 
 
 def test_graph_rstudio_context():
-    """Test that graph in rstudio context calls _repr_rstudio_viewer_."""
+    """Test that graph in rstudio context shows the chart in the viewer."""
     with patch("canvasxpress.plot._g_context", "rstudio"):
-        with patch("canvasxpress.render.shiny.CXShinyWidget") as mock_widget:
-            mock_instance = MagicMock()
-            mock_widget.return_value = mock_instance
-            graph(CX_SIMPLE)
-            mock_instance._repr_rstudio_viewer_.assert_called_once()
+        with patch("canvasxpress.render.rstudio.show_in_rstudio_viewer") as mock_show:
+            assert graph(CX_SIMPLE) is None
+            mock_show.assert_called_once_with(
+                CX_SIMPLE, fill_to_width=False, fill_to_height=False
+            )
+
+
+def test_rstudio_viewer_needs_neither_shiny_nor_ipython():
+    """Showing a chart in RStudio needs neither Shiny nor IPython."""
+    import subprocess
+    import sys
+
+    code = (
+        "import sys\n"
+        "sys.modules['shiny'] = None\n"
+        "sys.modules['IPython'] = None\n"
+        "sys.modules['bs4'] = None\n"
+        "import canvasxpress.render.rstudio as r\n"
+        "assert callable(r.show_in_rstudio_viewer)\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
 
 
 _NO_FILL = {"fill_to_width": False, "fill_to_height": False}
@@ -237,12 +259,20 @@ class TestGraphFill:
                 )
 
     @_FILL_CASES
-    @pytest.mark.parametrize("context", ["shiny", "rstudio"])
-    def test_shiny_and_rstudio(self, context, fill):
-        with patch("canvasxpress.plot._g_context", context):
+    def test_shiny(self, fill):
+        with patch("canvasxpress.plot._g_context", "shiny"):
             with patch("canvasxpress.render.shiny.CXShinyWidget") as mock_widget:
                 graph(CX_SIMPLE, **fill)
                 mock_widget.assert_called_once_with(CX_SIMPLE, **fill)
+
+    @_FILL_CASES
+    def test_rstudio(self, fill):
+        with patch("canvasxpress.plot._g_context", "rstudio"):
+            with patch(
+                "canvasxpress.render.rstudio.show_in_rstudio_viewer"
+            ) as mock_show:
+                graph(CX_SIMPLE, **fill)
+                mock_show.assert_called_once_with(CX_SIMPLE, **fill)
 
     @_FILL_CASES
     def test_browser(self, fill):

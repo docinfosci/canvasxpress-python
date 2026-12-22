@@ -138,9 +138,32 @@ export default function (component) {
 """
 )
 
-# Declared once at import so that Streamlit registers the component a single time.
-_cx_component = (
-    _component_v2(
+
+def _component_manager() -> Optional[object]:
+    """
+    Provides the Streamlit runtime's component manager, or None outside one.
+    """
+    try:
+        from streamlit.runtime import Runtime
+
+        if Runtime.exists():
+            return Runtime.instance().bidi_component_registry
+
+    except Exception:
+        pass
+
+    return None
+
+
+def _declare_component():
+    """
+    Declares the Custom Components v2 CanvasXpress component, which registers it
+    with the component manager current at the time.
+    """
+    global _cx_component_manager
+
+    _cx_component_manager = _component_manager()
+    return _component_v2(
         "canvasxpress_chart",
         html=_cx_component_html,
         js=_cx_component_js,
@@ -148,9 +171,30 @@ _cx_component = (
         # tooltips to the document body, so it must render in the app's DOM.
         isolate_styles=False,
     )
-    if _component_v2 is not None
-    else None
-)
+
+
+# Declared once at import so that Streamlit registers the component a single
+# time; see `_active_component()` for when it is declared again.
+_cx_component_manager = None
+_cx_component = _declare_component() if _component_v2 is not None else None
+
+
+def _active_component():
+    """
+    Provides the CanvasXpress component, declared again first if another
+    Streamlit runtime has started since it was declared. A runtime keeps its own
+    registry, and Streamlit releases before 1.66, such as 1.65, the newest for
+    Python 3.10, do not register a component imported under an earlier runtime
+    with a later one. That happens with AppTest, which starts a runtime per test;
+    `streamlit run` keeps one runtime and never declares the component again.
+    """
+    global _cx_component
+
+    manager = _component_manager()
+    if manager is not None and manager is not _cx_component_manager:
+        _cx_component = _declare_component()
+
+    return _cx_component
 
 
 def _get_chart_display_code(cx: CanvasXpress, fill_to_width: bool = False) -> tuple:
@@ -245,8 +289,9 @@ def _mount_chart_component(data: dict, key: Optional[str]) -> None:
         "height": "stretch" if data.get("fill_to_height") else "content",
     }
 
+    component = _active_component()
     if key is not None:
-        _cx_component(data=data, key=key, **size)
+        component(data=data, key=key, **size)
         return
 
     from streamlit.errors import (
@@ -255,7 +300,7 @@ def _mount_chart_component(data: dict, key: Optional[str]) -> None:
     )
 
     try:
-        _cx_component(data=data, **size)
+        component(data=data, **size)
         return
 
     except StreamlitDuplicateElementId:
@@ -263,7 +308,7 @@ def _mount_chart_component(data: dict, key: Optional[str]) -> None:
 
     for occurrence in count(2):
         try:
-            _cx_component(
+            component(
                 data=data,
                 key=f"canvasxpress_{data['target_id']}_{occurrence}",
                 **size,

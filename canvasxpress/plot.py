@@ -5,11 +5,13 @@ from canvasxpress.render.environment import (
     CONTEXT_BROWSER,
     CONTEXT_DASH,
     CONTEXT_JUPYTER,
+    CONTEXT_NICEGUI,
     CONTEXT_RSTUDIO,
     CONTEXT_SHINY,
     CONTEXT_STREAMLIT,
     CONTEXT_UNKNOWN,
     get_target_context,
+    unknown_context_hint,
 )
 from canvasxpress.render.image import CXImage
 from canvasxpress.render.json import CXJSON
@@ -92,7 +94,14 @@ def graph(
     - jupyter
     - dash
     - streamlit
+    - nicegui
     - browser
+
+    In a NiceGUI app, `graph` creates a `CXNiceGUIElement` in the page or
+    container being built and returns it. NiceGUI support requires NiceGUI 2.24
+    or newer (the `nicegui` extra installs the newest NiceGUI the running Python
+    supports); without it `graph` raises `CXUnsupportedPlatformError` rather
+    than drawing the chart elsewhere.
 
     By default a chart is drawn at the `width` and `height` it was configured
     with. `fill_to_width` and `fill_to_height` instead size the chart to the
@@ -135,20 +144,20 @@ def graph(
         `Any`: An object or None depending on the target context. In the
         case of `browser` a popup browser will be launched.
     """
-    # A Dash app can only be detected once it exists, which is usually after this
-    # module is imported. At import such an app is then seen as unknown, or as
-    # Streamlit when Streamlit is merely installed, so detect again for those.
-    _context = _g_context
-    if _context in (CONTEXT_UNKNOWN, CONTEXT_STREAMLIT):
-        _context = get_target_context()
+    # Frameworks are detected while their apps run: a Dash app once created, a
+    # Shiny session inside a render function, a NiceGUI page while it is built.
+    # That is usually after this module is imported, so detect at each call, and
+    # fall back to the context seen at import (such as Jupyter) when none is.
+    _context = get_target_context()
+    if _context == CONTEXT_UNKNOWN:
+        _context = _g_context
 
     if _context == CONTEXT_RSTUDIO:
-        from canvasxpress.render.shiny import CXShinyWidget
+        from canvasxpress.render.rstudio import show_in_rstudio_viewer
 
-        plotter = CXShinyWidget(
+        show_in_rstudio_viewer(
             canvas, fill_to_width=fill_to_width, fill_to_height=fill_to_height
         )
-        plotter._repr_rstudio_viewer_()
 
     elif _context == CONTEXT_SHINY:
         from canvasxpress.render.shiny import CXShinyWidget
@@ -184,6 +193,15 @@ def graph(
         else:
             display(content)
 
+    elif _context == CONTEXT_NICEGUI:
+        # Raises CXUnsupportedPlatformError without NiceGUI, or with a NiceGUI
+        # release that the NiceGUI renderer does not support.
+        from canvasxpress.render.nicegui import plot as nicegui_plot
+
+        return nicegui_plot(
+            canvas, fill_to_width=fill_to_width, fill_to_height=fill_to_height
+        )
+
     elif _context == CONTEXT_STREAMLIT:
         from canvasxpress.render import streamlit
 
@@ -202,9 +220,11 @@ def graph(
 
     else:
         raise RuntimeError(
-            "show() cannot identify the target context. Either explicitly use a module "
+            "graph() cannot identify the target context."
+            + unknown_context_hint()
+            + " Otherwise either explicitly use a module "
             "from canvasxpress.render to illustrate the CanvasXpress object, which requires "
             "the proper canvasxpress package option to be installed (for example, pip install "
             "canvasxpress[shiny]) or set the environment variable CANVASXPRESS_TARGET_CONTEXT "
-            "to be one of rstudio, shiny, jupyter, streamlit, dash, or browser."
+            "to be one of rstudio, shiny, jupyter, streamlit, dash, nicegui, or browser."
         )
